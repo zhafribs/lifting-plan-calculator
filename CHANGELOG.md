@@ -2,6 +2,39 @@
 
 Nothing yet.
 
+## [2.19.0] - 2026-11-30
+
+### Added
+
+- **Choose the safety factor.** The Overall Weight tab opens with a **Safety
+  factor** card: **Telescopic boom — 1.25** (the default), **Lattice boom —
+  1.15**, or **75% of load chart**. The required capacity, the allowable usage,
+  the bands and the printed working all follow the choice. The top bar now
+  carries three figures: **Gross load**, **Required capacity** and **Safety
+  factor**.
+
+### Changed
+
+- **The required-capacity label is shorter and names its factor.** “Required
+  capacity (125% of gross)” reads **Required capacity**, with the factor beside
+  it (`gross × 1.25`, `gross × 1.15` or `gross ÷ 0.75`). The printed plan sets
+  the working with that factor, and the caution names the rule's own window
+  (80%, 86.95% or 75%).
+- **The crane and tandem screens follow the rule.** The allowable window, the
+  caution wording and the meter's mark use the chosen rule: 80%, 86.95% or 75%.
+  The tandem section's heading now names the chosen rule's window (80% by
+  default) instead of "(25% Margin)", and its prose says "safety check".
+- **Saved plans record the rule.** A plan saved by an earlier version carries no
+  rule and opens under the telescopic 1.25 margin, the figures 2.18.0 printed,
+  and is saved as format version 2. A 2.18.x build refuses a version-2 plan
+  rather than re-checking it under 1.25.
+
+### Notes
+
+- The default is the 2.18.0 rule; a plan that does not touch the card prints the
+  same figures. The lattice rule needs 8% less charted capacity; the 75% rule
+  needs 6.67% more. Check the project's specification before changing it.
+
 ## [2.18.1] - 2026-11-29
 
 ### Fixed

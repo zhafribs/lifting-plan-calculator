@@ -104,7 +104,7 @@ Builds: `./build-appimage.sh` (host) or `./build-appimage-portable.sh`
 
 ## Layout
 
-- `src-tauri/src/calc.rs` — the 75% rule, chart lookup, capacity bands.
+- `src-tauri/src/calc.rs` — the 25% margin rule, chart lookup, capacity bands.
 - `calc.rs`-adjacent engines: `model.rs`, `crane.rs`, `outrigger.rs`,
   `sling.rs`, `nonuniform.rs`, `excel.rs`, `report*.rs`.
 - `commands.rs` is the Tauri command surface; `dto.rs` holds the wire shapes.
@@ -133,7 +133,7 @@ Builds: `./build-appimage.sh` (host) or `./build-appimage-portable.sh`
 - The chart is the only capacity check; the crane's rated capacity is printed
   for the record, not tested. A radius outside the chart's rated range is
   refused, never approximated.
-- Bands: ≤ 75% **WITHIN LIMIT**, 75–100% **CAUTION**, > 100% **WARNING**.
+- Bands: ≤ 80% **WITHIN LIMIT**; above 80% and up to 100% **CAUTION**; > 100% **WARNING**.
 - Every figure in the printable report is written as the formula that produced
   it. Keep that property when touching the report builders.
 - A change to any figure, verdict, limit, or the words describing one summons

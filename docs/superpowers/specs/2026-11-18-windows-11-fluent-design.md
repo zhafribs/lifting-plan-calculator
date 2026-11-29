@@ -199,7 +199,7 @@ surfaces change.
 - **Fields:** 32px high, 4px radius, 1px border, accent focus underline. Labels
   stay above the input. Selects use the Fluent chevron.
 - **Rows/tables:** 40px Fluent list rows; existing column semantics unchanged.
-- **Badges/meters:** Fluent status colours and shapes; the 75% meter keeps its
+- **Badges/meters:** Fluent status colours and shapes; the capacity meter keeps its
   meaning and labels.
 - **Dialogs/popovers:** 8px radius, Fluent shadow, no new modal for existing
   inline panels.

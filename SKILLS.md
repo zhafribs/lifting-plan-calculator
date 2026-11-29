@@ -39,7 +39,7 @@ disagree.
 
 - Ask one question at a time, about the case that decides the design.
 - This repo's usual unknowns: units (kg vs kN), whether a radius is inside the
-  chart's rated range, the 75% and 100% band boundaries, rounding in the report,
+  chart's rated range, the 80% and 100% band boundaries, rounding in the report,
   and which of the 19 uniform arrangements applies.
 - Stop asking once the answer no longer changes the diff.
 

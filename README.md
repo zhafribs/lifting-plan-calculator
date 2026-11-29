@@ -20,8 +20,6 @@
   <img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri" alt="Tauri 2">
 </p>
 
-![The Overall Weight tab](docs/screenshots/01-overall.png)
-
 ## What it is
 
 - A desktop app for **Linux and Windows**. No sign-in, no account, no data
@@ -112,39 +110,15 @@ with the same key.
 | **Summary** | The printable plan, with formulas, ready to save or print. |
 | **Graph** | A working-range diagram drawn to scale. |
 
-### The 75% rule
+### The 25% margin rule
 
-The required chart capacity is the load at the hook divided by 0.75. At or below
-75% of the charted capacity the plan reads **WITHIN LIMIT**, between 75% and
-100% **CAUTION**, and over 100% **WARNING**.
+The required chart capacity is the load at the hook multiplied by 1.25 — a 25%
+margin. At or below 80% of the charted capacity the plan reads **WITHIN LIMIT**, above
+80% and up to 100% **CAUTION**, and over 100% **WARNING**.
 
 The chart is the only rating checked. The crane's rated capacity is printed for
 the record, not used as a second test. A working radius outside the chart's
 range is refused, with the range named, rather than using the nearest value.
-
-## Screenshots
-
-These use a 20,000 kg load and 350 kg of tackle, so the hook load is 20,350 kg
-and the required chart capacity is 27,133.33 kg. The manual check uses a
-28,000 kg chart point at 10 m, which shows the green **WITHIN LIMIT** band at
-72.68%.
-
-| Overall Weight | Crane capacity check |
-| --- | --- |
-| ![Overall Weight](docs/screenshots/01-overall.png) | ![Crane](docs/screenshots/02-crane.png) |
-| **Working range diagram** | **Uniform Load** |
-| ![Working range diagram](docs/screenshots/03-graph.png) | ![Uniform Load](docs/screenshots/04-uniform.png) |
-| **Nonuniform Load** | **Tandem** |
-| ![Nonuniform Load](docs/screenshots/05-nonuniform.png) | ![Tandem](docs/screenshots/06-tandem.png) |
-
-**Outrigger Pad Size** — a 400 kN crane mass, a 50 kN lift and stiff clay at
-150 kPa. That gives a 1.950 m² pad area and a 1.40 m square pad:
-
-![Outrigger Pad Size](docs/screenshots/11-outrigger.png)
-
-**Summary report** — the printable plan, with the working shown as formulas:
-
-![Summary report](docs/screenshots/07-summary.png)
 
 ## Privacy
 
@@ -178,18 +152,12 @@ The Windows build uses the Windows 11 look:
   available there;
 - the calculations, the report and the PDF are the same on every platform.
 
-| Light | Dark |
-| --- | --- |
-| ![Windows 11 light](docs/screenshots/windows-11-light.png) | ![Windows 11 dark](docs/screenshots/windows-11-dark.png) |
-
 At the minimum window size the labels fold away and the icons keep their
-tooltips and shortcuts:
+tooltips and shortcuts.
 
-![Windows 11 compact rail](docs/screenshots/windows-11-compact.png)
-
-These three are layout previews captured on Linux with
-`cargo run -- --platform-preview=windows`. The Windows build adds Mica behind
-the native title bar.
+The Windows layout previews are being refreshed for the 25% margin rule. They
+are captured on Linux with `cargo run -- --platform-preview=windows`; the
+Windows build adds Mica behind the native title bar.
 
 ## Build from source
 
@@ -215,7 +183,7 @@ Output goes to `dist/`. Documentation for the code is in
 
 ## Help
 
-- [Tutorial](docs/tutorial.md) — every tab, in order, with screenshots.
+- [Tutorial](docs/tutorial.md) — every tab, in order, with a worked example.
 - [Walkthrough video](docs/video/tutorial.mp4) — 52 seconds, from load to PDF.
 - [Releases](https://github.com/zhafribs/lifting-plan-calculator/releases) —
   downloads and per-release notes.

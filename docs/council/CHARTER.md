@@ -102,7 +102,7 @@ performs the passes:
 Two stores, two jobs:
 
 - [`docs/adr/`](../adr/) records **why the product behaves as it does** — the
-  75% band, the refusal of an out-of-chart radius, a report layout. It is read
+  80% band, the refusal of an out-of-chart radius, a report layout. It is read
   when someone asks why the calculator does this.
 - [`decisions/`](decisions/) records **the review of a change** — who sat, what
   they scored, what blocked, what was accepted and what was ruled out. It is

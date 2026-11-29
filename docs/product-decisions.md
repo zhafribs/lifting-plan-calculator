@@ -62,7 +62,7 @@ figures and the summary wording.
 ## 3. Language and units
 
 **Today:** English, metric. The chart is the only capacity check, its radii are
-metric, and the 75% rule is unit-free.
+metric, and the 25% margin rule is unit-free.
 
 **Why it matters:** Malaysian practice mixes metric and imperial references, and
 some users read Malay more comfortably.

@@ -42,6 +42,12 @@ punctuation goes missing.
   remains for when it is wanted; the audit in `docs/accessibility.md` is the
   evidence that stands today.
 
+## Landed in 2.18.0
+
+- **The crane capacity rule is a 25% margin.** Required = gross × 1.25, the
+  allowable usage is 80%, and the bands are 80/100 (ADR-0011). The report, the
+  crane/tandem screens and the docs follow the rule.
+
 ## Landed in 2.17.24
 
 - **Saving a plan.** Explicit Save and Open on the Summary, a versioned JSON file

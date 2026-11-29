@@ -2,6 +2,32 @@
 
 Nothing yet.
 
+## [2.18.0] - 2026-11-29
+
+### Changed
+
+- **The crane capacity rule is a 25% margin.** The required chart capacity is
+  the gross load multiplied by **1.25**, and the crane may use at most **80%**
+  of the chart, replacing the previous "75% of the chart" rule (`gross / 0.75`).
+  The bands are now **≤80% WITHIN LIMIT**, **above 80% and up to 100%
+  CAUTION**, **>100% WARNING**. A 20,350 kg lift now needs **25,437.50 kg** of charted capacity
+  instead of 27,133.33 kg, 6.25% lower.
+- **The labels and the working follow the rule.** The plan prints "Required
+  capacity at 125% of gross", `W = gross x 1.25`, and "past the 80%
+  allowable"; the crane and tandem screens say "25% margin" and "80% allowable
+  window".
+
+### Notes
+
+- **Re-check every plan after updating**, including saved plans: they keep
+  their inputs and are recomputed under the new rule. A plan whose usage was
+  between 75% and 80% now reads WITHIN LIMIT.
+- Apart from the crane rule and its labels, no arithmetic, verdict, report
+  content or page layout changed; the sling and outrigger sections are
+  untouched.
+- The tutorial video predates this change and shows the earlier figures; the
+  screenshots are being refreshed and are not shown in the README until then.
+
 ## [2.17.24] - 2026-11-28
 
 ### Added

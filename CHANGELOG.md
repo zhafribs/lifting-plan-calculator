@@ -2,6 +2,23 @@
 
 Nothing yet.
 
+## [2.19.1] - 2026-11-30
+
+### Changed
+
+- **The imported chart's suggestion follows the safety factor.** Changing the
+  rule on Overall Weight now re-runs the chart's suggested working radius (or
+  jib angle) under the new rule, but only while the value is still the previous
+  rule's suggestion. A radius or angle you chose yourself is left where you put
+  it; the check then shows the honest band at that value. If the chart has no
+  row that carries the lift under the new rule, the radius (or jib angle) stays
+  where it is and the check reports the overload rather than moving the crane.
+
+### Notes
+
+- Changing the load does not re-run the suggestion; it runs on a chart import, a
+  boom-length change, or a safety-factor change while the value is untouched.
+
 ## [2.19.0] - 2026-11-30
 
 ### Added

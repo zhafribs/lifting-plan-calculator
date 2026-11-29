@@ -33,10 +33,10 @@ The implementer did not score. The domain owner confirmed the rule.
 - **Security & Build (9.0):** no new dependency, network call, write, permission
   or CSP change; the plan format is unchanged (a 2.17.24 file opens and only the
   figures recompute); no test or fixture weakened; the margin guard is bounded.
-- **Design & Steward (8.5):** the labels tell one story, the ratio is qualified
-  as "of gross" wherever it stands alone, the ADR amendment is linked both ways,
-  and the stale screenshots were removed rather than left contradicting the
-  text.
+- **Design & Steward (8.7):** the labels tell one story, the ratio is qualified
+  as "of gross" wherever it stands alone, the band sentence is identical on all
+  six surfaces, the ADR amendment is linked both ways, and the stale screenshots
+  were removed rather than left contradicting the text.
 
 ## Evidence
 
@@ -58,9 +58,9 @@ The implementer did not score. The domain owner confirmed the rule.
 | --- | --- | --- |
 | Safety & QA | 9.0/10 | arithmetic and boundary correct; docs and ADR links fixed; tests deliberate |
 | Security & Build | 9.0/10 | no new surface; plan format unchanged; guard bounded |
-| Design & Steward | 8.5/10 | one vocabulary; amended records; stale images removed |
+| Design & Steward | 8.7/10 | one vocabulary; identical band sentence; amended records; stale images removed |
 
-**Mean 8.8/10** — above the bar.
+**Mean 8.9/10** — above the bar.
 
 ## Decision
 

@@ -290,10 +290,10 @@ export function createTandemScreen(ctx) {
     const risk = r.crane_risk_flag;
     craneFooter.textContent =
       risk === null
-        ? "Enter both crane rated capacities to check each crane against the 75% window."
+        ? "Enter both crane rated capacities to check each crane against the 80% window."
         : risk
-          ? "CHECK — at least one crane is booked outside the 75% window. That is a judgement about the crane, not the slings."
-          : "Both cranes are inside the 75% window.";
+          ? "CHECK — at least one crane is booked outside the 80% window. That is a judgement about the crane, not the slings."
+          : "Both cranes are inside the 80% window.";
     craneFooter.className = risk === true ? "error-text" : "faint small";
   }
 

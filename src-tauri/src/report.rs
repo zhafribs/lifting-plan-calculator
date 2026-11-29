@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::calc::{crane_usage_band, UsageState};
-use crate::crane::{CraneResult, DESIGN_LOAD_RATIO};
+use crate::crane::{CraneResult, DESIGN_LOAD_MARGIN};
 use crate::dto::PlanSignoff;
 use crate::model::{LiftTotals, LoadItem, TackleItem};
 use crate::nonuniform::{NonuniformResult, TandemResult};
@@ -294,12 +294,12 @@ fn css_string(value: &str) -> String {
 // The crane design load
 // ---------------------------------------------------------------------------
 
-/// Crane design load `W = gross load at hook / 0.75`.
+/// Crane design load `W = gross load at hook x 1.25`.
 pub fn design_load_from_gross(gross: f64) -> f64 {
     if gross <= 0.0 {
         0.0
     } else {
-        gross / DESIGN_LOAD_RATIO
+        gross * DESIGN_LOAD_MARGIN
     }
 }
 
@@ -637,7 +637,7 @@ fn metrics_table(crane: &CraneResult, gross: f64) -> String {
             ),
             Some(UsageState::Caution) => (
                 "<span class=\"metric-band caution\">CAUTION</span>".to_string(),
-                "past the 75% target".to_string(),
+                "past the 80% allowable".to_string(),
             ),
             None => {
                 let message = if crane.chart_capacity_kg.is_some() {
@@ -673,7 +673,7 @@ fn metrics_table(crane: &CraneResult, gross: f64) -> String {
             "at this radius / boom angle",
         ),
         usage_cell,
-        metric_cell("Required capacity at 75%", &required_value, ""),
+        metric_cell("Required capacity at 125% of gross", &required_value, ""),
         metric_cell("Crane rating", &booked_value, ""),
         metric_cell("Boom / radius / angle", &config_value, ""),
     )
@@ -1104,15 +1104,15 @@ fn crane_workings(crane: &CraneResult, gross: f64) -> String {
     // W is a crane load-chart sizing load. It belongs to the crane check only
     // and is deliberately not used by the sling sections.
     let applied_load = design_load_from_gross(gross);
-    let ratio = tex_num(Some(DESIGN_LOAD_RATIO), 2);
+    let ratio = tex_num(Some(DESIGN_LOAD_MARGIN), 2);
     let usage = crane.capacity_usage_percent;
 
     let required = format!(
         "<div class=\"plan-work\"><div class=\"work-label\">\
-         Required capacity at 75%, W</div>{}</div>",
+         Required capacity at 125% of gross, W</div>{}</div>",
         equation(&format!(
-            "\\text{{W}} = \\frac{{\\text{{Gross load at hook}}}}{{{ratio}}} = \
-             \\frac{{{}}}{{{ratio}}} = {}\\ \\text{{kg}}",
+            "\\text{{W}} = \\text{{Gross load at hook}} \\times {ratio} = \
+             {} \\times {ratio} = {}\\ \\text{{kg}}",
             tex_num(Some(gross), 2),
             tex_num(Some(applied_load), 2)
         ))
@@ -1271,8 +1271,8 @@ mod tests {
              <span class=\"metric-v\">90,000.00 kg</span>"
         ));
         // The card reports the machine; it makes no check of its own.
-        assert!(!html.contains("checked against 75%"));
-        assert!(!html.contains("below the 75% rule"));
+        assert!(!html.contains("checked against 125%"));
+        assert!(!html.contains("below the 25% margin"));
     }
 
     #[test]
@@ -1356,8 +1356,8 @@ mod tests {
              <span class=\"metric-v\">16,000.00 kg</span>",
             "<span class=\"metric-k\">Gross load at hook</span>\
              <span class=\"metric-v\">2,000.00 kg</span>",
-            "<span class=\"metric-k\">Required capacity at 75%</span>\
-             <span class=\"metric-v\">2,666.67 kg</span>",
+            "<span class=\"metric-k\">Required capacity at 125% of gross</span>\
+             <span class=\"metric-v\">2,500.00 kg</span>",
             "<span class=\"metric-k\">Boom / radius / angle</span>\
              <span class=\"metric-v\">40.00 m / 8.00 m / 48.00\u{00b0}</span>",
         ] {
@@ -1375,10 +1375,9 @@ mod tests {
     #[test]
     fn the_design_load_equation_is_the_references_own_string() {
         let html = report(example_crane(), &["crane"]);
-        assert!(html.contains("<div class=\"work-label\">Required capacity at 75%, W</div>"));
+        assert!(html.contains("<div class=\"work-label\">Required capacity at 125% of gross, W</div>"));
         assert!(html.contains(
-            "\\[\\text{W} = \\frac{\\text{Gross load at hook}}{0.75} = \
-             \\frac{2{,}000.00}{0.75} = 2{,}666.67\\ \\text{kg}\\]"
+            "\\[\\text{W} = \\text{Gross load at hook} \\times 1.25 = 2{,}000.00 \\times 1.25 = 2{,}500.00\\ \\text{kg}\\]"
         ));
     }
 
@@ -1399,7 +1398,7 @@ mod tests {
     #[test]
     fn the_usage_card_bands_follow_the_chart_usage() {
         for (gross, class, phrase) in [
-            (12_800.0, "caution", "past the 75% target"),
+            (13_000.0, "caution", "past the 80% allowable"),
             (17_600.0, "over", "over chart capacity"),
         ] {
             let crane = solve_crane(&example_crane_inputs(), gross).unwrap();
@@ -1410,6 +1409,12 @@ mod tests {
             );
             assert!(html.contains(phrase), "missing {phrase}");
         }
+        // Exactly 80% is still within the margin; the boundary is not rounded
+        // in the reader's favour.
+        let crane = solve_crane(&example_crane_inputs(), 12_800.0).unwrap();
+        let html = metrics_table(&crane, 12_800.0);
+        assert!(html.contains("<span class=\"metric-band within\">WITHIN LIMIT</span>"));
+        assert!(!html.contains("past the 80% allowable"));
     }
 
     #[test]
@@ -1418,9 +1423,9 @@ mod tests {
         let usage_label = html.find("Usage, % of chart capacity").unwrap();
         let usage_formula = html.find("\\text{Usage} =").unwrap();
         assert!(usage_label < usage_formula);
-        let required_label = html.find("Required capacity at 75%, W").unwrap();
+        let required_label = html.find("Required capacity at 125% of gross, W").unwrap();
         let required_formula = html
-            .find("\\text{W} = \\frac{\\text{Gross load at hook}}")
+            .find("\\text{W} = \\text{Gross load at hook}")
             .unwrap();
         assert!(required_label < required_formula);
     }
@@ -1455,7 +1460,7 @@ mod tests {
             solve_crane(&crate::crane::CraneInputs::default(), 2000.0).unwrap(),
             &["crane"],
         );
-        assert!(html.contains("\\text{W} = \\frac{\\text{Gross load at hook}}{0.75}"));
+        assert!(html.contains("\\text{W} = \\text{Gross load at hook}"));
         assert!(!html.contains("\\text{Usage} ="));
     }
 
@@ -1815,7 +1820,7 @@ mod tests {
         let html = build_report_html(&inputs, &["crane".to_string()]);
         let figure = html.find("class=\"plan-figure\"").unwrap();
         let diagram = html.find("class=\"working-diagram\"").unwrap();
-        let required = html.find("Required capacity at 75%, W").unwrap();
+        let required = html.find("Required capacity at 125% of gross, W").unwrap();
         let usage = html.find("Usage, % of chart capacity").unwrap();
         let lines = html.find("class=\"plan-lines\"").unwrap();
         let end = figure + html[figure..].find("</section>").unwrap();

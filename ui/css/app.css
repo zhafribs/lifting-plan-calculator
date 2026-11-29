@@ -914,9 +914,9 @@ select option { background: var(--surface-2); }
   color: var(--faint);
 }
 
-.meter-marks .mark75 {
+.meter-marks .mark-allowable {
   position: absolute;
-  left: 75%;
+  left: 80%;
   transform: translateX(-50%);
   color: var(--caution-text);
 }

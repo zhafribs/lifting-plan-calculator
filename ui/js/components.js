@@ -350,7 +350,7 @@ export function meter(percent, band) {
     el(
       "div",
       { class: "meter-marks" },
-      el("span", { class: "mark75", text: "75% allowable" }),
+      el("span", { class: "mark-allowable", text: "80% allowable" }),
       el("span", { class: "mark100", text: "100%" }),
     ),
   );

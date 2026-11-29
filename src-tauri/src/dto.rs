@@ -272,7 +272,7 @@ pub fn build_catalog() -> Catalog {
         contact_name: "Zhafri Syazwi".to_string(),
         contact_email: "zhafribs@gmail.com".to_string(),
         contact_phone: "+60 11-2142 5200".to_string(),
-        usage_ratio: crate::calc::CRANE_USAGE_RATIO,
+        usage_ratio: crate::calc::CRANE_USAGE_LIMIT,
         load_types: LoadType::ORDER
             .iter()
             .map(|load_type| LoadTypeDto {

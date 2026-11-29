@@ -121,7 +121,7 @@ export function createOverallScreen(ctx) {
               style: { margin: "0 0 12px" },
               text:
                 "The crane must be charted for at least the minimum rating shown above " +
-                "at the working radius — that is the 75% allowable window.",
+                "at the working radius — that is the 80% allowable window.",
             }),
             el(
               "button",
@@ -423,7 +423,7 @@ export function createOverallScreen(ctx) {
             "big one-line",
           ],
           [
-            "Min. crane rating (75%)",
+            "Min. crane rating (125% of gross)",
             fmt(totals.required_chart_capacity, 2, "kg"),
             totals.required_chart_capacity > 0 ? "caution" : "",
             "big one-line",

@@ -16,7 +16,7 @@
 //!    boom**. The jib charts are written for the full boom, so the main boom
 //!    stays at its longest length once a workbook is loaded.
 //!  * **Which working radius an imported chart settles on** — the farthest
-//!    charted radius whose capacity still meets `gross / 0.75`.
+//!    charted radius whose capacity still meets `gross x 1.25`.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -1056,13 +1056,13 @@ pub fn chart_points(
 
 /// The working radius the desktop would settle on for this lift, or None.
 ///
-/// The lift needs `gross / 0.75` of rated capacity, and the radius picked is
+/// The lift needs `gross x 1.25` of rated capacity, and the radius picked is
 /// the **farthest** one whose capacity still meets it.
 pub fn suggest_radius(chart: &LoadChartData, gross: f64, boom: Option<f64>) -> Option<f64> {
     if gross <= 0.0 {
         return None;
     }
-    let required = calc::required_chart_capacity(gross, calc::CRANE_USAGE_RATIO).ok()?;
+    let required = calc::required_chart_capacity(gross, calc::CRANE_LOAD_MARGIN).ok()?;
     let items: Vec<(Option<f64>, Option<f64>)> = if chart.matrix {
         let index = selected_boom_index(chart, boom);
         chart
@@ -1372,14 +1372,14 @@ pub fn jib_points(
 
 /// The boom angle an operator would settle on for this lift, or None.
 ///
-/// The jib counterpart of [`suggest_radius`]: the lift needs `gross / 0.75` of
+/// The jib counterpart of [`suggest_radius`]: the lift needs `gross x 1.25` of
 /// rated capacity, and the angle picked is the **farthest reach** whose
 /// capacity still meets it — the smallest charted angle.
 pub fn suggest_jib_angle(points: &[(f64, f64)], gross: f64) -> Option<f64> {
     if gross <= 0.0 {
         return None;
     }
-    let required = calc::required_chart_capacity(gross, calc::CRANE_USAGE_RATIO).ok()?;
+    let required = calc::required_chart_capacity(gross, calc::CRANE_LOAD_MARGIN).ok()?;
     let mut feasible: Vec<f64> = points
         .iter()
         .filter(|(_, capacity)| *capacity >= required)
@@ -1392,7 +1392,7 @@ pub fn suggest_jib_angle(points: &[(f64, f64)], gross: f64) -> Option<f64> {
 /// The inputs after the operator changes the jib configuration or selection.
 ///
 /// With a jib the boom angle is re-suggested for the new table — the farthest
-/// reach that still meets the 75% rule — the same way the working radius is
+/// reach that still meets the 25% margin — the same way the working radius is
 /// suggested for the main boom. With no lift to check against it stays unset
 /// and the graph's geometry supplies it. Switching **back** to the main boom
 /// restores that radius basis through [`applied`]: the jib's reach and angle
@@ -1816,7 +1816,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
     #[test]
     fn the_suggested_radius_is_the_farthest_that_still_carries_the_lift() {
         let chart = matrix_chart();
-        assert!((suggest_radius(&chart, 2000.0, None).unwrap() - 5.0).abs() < 1e-9);
+        assert!((suggest_radius(&chart, 2000.0, None).unwrap() - 10.0).abs() < 1e-9);
         assert!((suggest_radius(&chart, 2000.0, Some(27.5)).unwrap() - 10.0).abs() < 1e-9);
         assert!((suggest_radius(&chart, 2000.0, Some(9.8)).unwrap() - 16.0).abs() < 1e-9);
     }
@@ -1830,7 +1830,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
 
     #[test]
     fn the_offered_radius_for_a_column_workbook_comes_from_its_own_rows() {
-        assert!((suggest_radius(&column_chart(), 2000.0, None).unwrap() - 10.0).abs() < 1e-9);
+        assert!((suggest_radius(&column_chart(), 2000.0, None).unwrap() - 15.0).abs() < 1e-9);
     }
 
     #[test]
@@ -1875,14 +1875,14 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
         assert_eq!(imported.chart_source, "excel");
         assert!((imported.chart_boom.unwrap() - 31.0).abs() < 1e-9);
         assert_eq!(imported.chart_radii, vec![3.0, 5.0, 10.0, 16.0]);
-        assert!((imported.working_radius - 5.0).abs() < 1e-9);
+        assert!((imported.working_radius - 10.0).abs() < 1e-9);
         assert_eq!(
             imported.chart_points,
             vec![(3.0, 7000.0), (5.0, 5500.0), (10.0, 2500.0), (16.0, 1500.0)]
         );
         assert_eq!(imported.rows.len(), 1);
-        assert!((imported.rows[0].radius - 5.0).abs() < 1e-9);
-        assert!((imported.rows[0].capacity - 5500.0).abs() < 1e-9);
+        assert!((imported.rows[0].radius - 10.0).abs() < 1e-9);
+        assert!((imported.rows[0].capacity - 2500.0).abs() < 1e-9);
     }
 
     #[test]
@@ -1959,7 +1959,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
         let bytes = include_bytes!("../../docs/examples/TL-200M-Load-Chart Full.xlsx");
         let chart = read_chart(bytes).unwrap();
         let imported = imported_inputs(&CraneInputs::default(), &chart, "TL-200M", 20350.0);
-        // Nothing at the 31 m boom carries 20 350 kg at the 75% rule, so the
+        // Nothing at the 31 m boom carries 20 350 kg at the 25% margin, so the
         // import starts at the shortest charted radius and the check reports
         // the overload rather than leaving the tab blank.
         assert!((imported.working_radius - 5.0).abs() < 1e-9);
@@ -2219,7 +2219,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
     fn returning_to_the_main_boom_restores_the_radius_basis() {
         let chart = read_chart(&build_workbook("Chart", &new_format_rows())).unwrap();
         let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 500.0);
-        // The import's own rule: the farthest charted radius within 75%.
+        // The import's own rule: the farthest charted radius within the 25% margin.
         assert_eq!(imported.working_radius, 16.0);
         // A jib selection moves the crane tab onto the jib's angle basis: the
         // working radius follows the assembly, and the row mirrors the jib's

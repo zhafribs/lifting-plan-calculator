@@ -3,17 +3,22 @@
 //!
 //! All masses are handled in kilogram, and — following common rigging
 //! convention — a weighed mass is treated as weight-force (kgf) for tension
-//! purposes. The crane is allowed to operate at a maximum of 75% of its rated
-//! chart capacity.
+//! purposes. The chart capacity must be at least 125% of the gross load; the
+//! crane may use at most 80% of the chart (a 25% margin).
 //!
-//! Two rules govern this file, exactly as in the source:
+//! Three rules govern this file:
 //!
 //! 1. **The arithmetic is the source's, not a re-derivation.** Every constant
 //!    and every early return is carried across unchanged, including the parts
-//!    that look redundant.
+//!    that look redundant — with one deliberate exception, the crane margin
+//!    (rule 3).
 //! 2. **Errors are values the UI can show, not crashes.** Anything a half-filled
 //!    form can produce returns an [`CalcException`] carrying the source's own
 //!    wording, because that sentence is the one an operator already recognises.
+//! 3. **The crane margin is the owner's rule, not the source's.** The source
+//!    used a 75% ratio (`gross / 0.75`); this app adds 25% to the gross
+//!    (`gross x 1.25`), so the crane may use 80% of the chart. ADR-0011 records
+//!    the change and the arithmetic that separates the two.
 
 use std::fmt;
 
@@ -133,17 +138,17 @@ pub fn gross_lift_weight(load_total: f64, tackle_total: f64) -> CalcResult<f64> 
     Ok(load_total + tackle_total)
 }
 
-/// Minimum rated crane capacity (kg) so `gross` uses at most the crane usage
-/// ratio (75%) of the chart capacity. This is the figure to look up in the
+/// Minimum charted crane capacity (kg) for `gross`: the chart must be at least
+/// `load_margin` times the gross load. This is the figure to look up in the
 /// crane's load chart.
-pub fn required_chart_capacity(gross: f64, usage_ratio: f64) -> CalcResult<f64> {
+pub fn required_chart_capacity(gross: f64, load_margin: f64) -> CalcResult<f64> {
     if gross < 0.0 {
         return Err(err("Total lift weight cannot be negative."));
     }
-    if usage_ratio <= 0.0 || usage_ratio > 1.0 {
-        return Err(err("Usage ratio must be between 0 and 1."));
+    if !load_margin.is_finite() || !(1.0..=10.0).contains(&load_margin) {
+        return Err(err("Load margin must be between 1 and 10."));
     }
-    Ok(gross / usage_ratio)
+    Ok(gross * load_margin)
 }
 
 /// How much of the crane's rated chart capacity is in use (%).
@@ -155,11 +160,6 @@ pub fn chart_usage_percent(gross: f64, chart_capacity: f64) -> CalcResult<f64> {
         return Err(err("Crane chart capacity must be greater than 0."));
     }
     Ok(gross / chart_capacity * 100.0)
-}
-
-/// Design weight used for rigging checks = gross lift / crane ratio.
-pub fn design_weight(gross: f64) -> CalcResult<f64> {
-    required_chart_capacity(gross, CRANE_USAGE_RATIO)
 }
 
 /// Why a load chart could not answer for a point.
@@ -245,8 +245,11 @@ pub fn lookup_chart_capacity(rows: &[(f64, f64)], radius: f64) -> Result<f64, Ch
 /// The measurements one load line carries, regardless of which type is active.
 pub const DEFAULT_DENSITY_KG_M3: f64 = 7850.0;
 
-/// The crane may be loaded to this fraction of its rated chart capacity.
-pub const CRANE_USAGE_RATIO: f64 = 0.75;
+/// The chart capacity must be at least this multiple of the gross load.
+pub const CRANE_LOAD_MARGIN: f64 = 1.25;
+
+/// The share of chart capacity a plan may use: 1 / margin (80%).
+pub const CRANE_USAGE_LIMIT: f64 = 1.0 / CRANE_LOAD_MARGIN;
 
 /// How a crane's usage is banded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -283,7 +286,7 @@ impl UsageState {
 /// wrote this twice and the two had already drifted, which is exactly the
 /// failure a single classifier prevents.
 pub fn crane_usage_band(usage_percent: f64) -> UsageState {
-    if usage_percent <= CRANE_USAGE_RATIO * 100.0 {
+    if usage_percent <= CRANE_USAGE_LIMIT * 100.0 {
         UsageState::Within
     } else if usage_percent <= 100.0 {
         UsageState::Caution
@@ -396,23 +399,29 @@ mod tests {
     }
 
     #[test]
-    fn usage_bands_match_the_source() {
+    fn usage_bands_follow_the_25_percent_margin() {
         assert_eq!(crane_usage_band(0.0), UsageState::Within);
-        assert_eq!(crane_usage_band(74.99), UsageState::Within);
-        assert_eq!(crane_usage_band(75.0), UsageState::Within);
-        assert_eq!(crane_usage_band(75.1), UsageState::Caution);
+        assert_eq!(crane_usage_band(79.99), UsageState::Within);
+        assert_eq!(crane_usage_band(80.0), UsageState::Within);
+        assert_eq!(crane_usage_band(80.1), UsageState::Caution);
         assert_eq!(crane_usage_band(100.0), UsageState::Caution);
         assert_eq!(crane_usage_band(100.1), UsageState::Over);
     }
 
     #[test]
-    fn required_chart_capacity_is_the_75_percent_rule() {
+    fn required_chart_capacity_is_the_25_percent_margin() {
         assert!(
-            (required_chart_capacity(10_000.0, CRANE_USAGE_RATIO).unwrap()
-                - 10_000.0 / 0.75)
-                .abs()
+            (required_chart_capacity(10_000.0, CRANE_LOAD_MARGIN).unwrap() - 12_500.0).abs()
                 < 1e-9
         );
+        assert!((CRANE_USAGE_LIMIT - 0.8).abs() < 1e-12);
+    }
+
+    #[test]
+    fn the_margin_must_be_a_sane_multiple() {
+        assert!(required_chart_capacity(1_000.0, 0.9).is_err());
+        assert!(required_chart_capacity(1_000.0, 11.0).is_err());
+        assert!(required_chart_capacity(1_000.0, 1.25).is_ok());
     }
 
     #[test]

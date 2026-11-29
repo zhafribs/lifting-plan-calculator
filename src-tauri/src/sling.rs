@@ -1,8 +1,8 @@
 //! The sling arrangements, ported from `Sling.kt`.
 //!
 //! Units are metres, kilograms and degrees. `load_weight` is the **gross load
-//! at hook**. The 75% allowable window is a crane load-chart rule and sizes the
-//! lift against the crane only; it is deliberately *not* applied here, so the
+//! at hook**. The 25% margin (80% of chart capacity) is a crane load-chart rule
+//! and sizes the lift against the crane only; it is deliberately *not* applied here, so the
 //! sling is checked against the load the hook actually carries. (The 0.75 that
 //! appears as a choke `base_reeve_factor` is the separate choker-derate, which
 //! the reference documents carry as RF.)

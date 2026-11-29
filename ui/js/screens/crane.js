@@ -151,7 +151,7 @@ export function createCraneScreen(ctx) {
               text:
                 "Matrix charts (boom lengths across the top) are read at the selected boom; " +
                 "the working radius is suggested as the farthest charted radius that still " +
-                "meets the 75% rule.",
+                "meets the 25% margin rule.",
             }),
           ),
         }),

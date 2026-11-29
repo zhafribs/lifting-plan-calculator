@@ -9,7 +9,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::calc::{self, CalcException, UsageState, CRANE_USAGE_RATIO};
+use crate::calc::{self, CalcException, UsageState, CRANE_LOAD_MARGIN};
 use crate::figures::fmt;
 
 /// A crane input that cannot be solved, in words an operator can act on.
@@ -627,8 +627,8 @@ pub fn manual_boom(radius: f64, rows: &[ChartRow]) -> Option<f64> {
     }
 }
 
-/// The crane design load ratio, exposed for the report.
-pub const DESIGN_LOAD_RATIO: f64 = CRANE_USAGE_RATIO;
+/// The crane design load margin, exposed for the report.
+pub const DESIGN_LOAD_MARGIN: f64 = CRANE_LOAD_MARGIN;
 
 #[cfg(test)]
 mod tests {

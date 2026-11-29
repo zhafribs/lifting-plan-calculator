@@ -117,7 +117,7 @@ const NAV = [
     group: "Lift",
     items: [
       { key: "overall", label: "Overall Weight", icon: "weight", shortcut: "1", title: "Overall Weight", subtitle: "The load lines and the tackle, summed to the gross load at hook." },
-      { key: "crane", label: "Crane", icon: "crane", shortcut: "2", title: "Crane", subtitle: "The crane and its load chart, checked at the working radius under the 75% rule." },
+      { key: "crane", label: "Crane", icon: "crane", shortcut: "2", title: "Crane", subtitle: "The crane and its load chart, checked at the working radius under the 25% margin rule." },
       { key: "outrigger", label: "Outrigger Pad Size", icon: "pad", shortcut: "3", title: "Outrigger Pad Size", subtitle: "The bearing area under the crane's outrigger, from the BS 8004 presumed bearing table." },
       { key: "graph", label: "Graph", icon: "graph", shortcut: "4", title: "Working Range Diagram", subtitle: "Working range drawn to scale, with radius, heights and clearances read out." },
     ],
@@ -594,7 +594,7 @@ async function main() {
       "div",
       { class: "chips" },
       el("div", { class: "chip" }, el("span", { class: "k", text: "Gross load" }), chipGross),
-      el("div", { class: "chip" }, el("span", { class: "k", text: "Required capacity (75%)" }), chipRequired),
+      el("div", { class: "chip" }, el("span", { class: "k", text: "Required capacity (125% of gross)" }), chipRequired),
     ),
   );
 

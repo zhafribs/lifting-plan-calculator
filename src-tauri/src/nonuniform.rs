@@ -471,7 +471,7 @@ pub struct TandemResult {
     pub crane_usage_state_a: Option<UsageState>,
     pub crane_usage_state_b: Option<UsageState>,
     pub equipment_ok: Option<bool>,
-    /// True only when every entered crane sits outside the 75% window.
+    /// True when at least one entered crane sits outside the 80% window.
     pub crane_risk_flag: Option<bool>,
     pub setup_swl: f64,
 }
@@ -939,7 +939,7 @@ pub fn solve_tandem_2_crane(
         crane_rated_b,
         crane_usage_a,
         crane_usage_b,
-        // A state rather than a string, because "within 75%", "between 75% and
+        // A state rather than a string, because "within 80%", "between 80% and
         // the chart" and "over the chart" are three different things.
         crane_usage_state_a: crane_usage_a.map(calc::crane_usage_band),
         crane_usage_state_b: crane_usage_b.map(calc::crane_usage_band),

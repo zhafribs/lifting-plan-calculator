@@ -1107,12 +1107,14 @@ fn crane_workings(crane: &CraneResult, gross: f64) -> String {
     let ratio = tex_num(Some(DESIGN_LOAD_MARGIN), 2);
     let usage = crane.capacity_usage_percent;
 
+    // The inline product is wider than the right-hand column at the report's
+    // equation size, so the working is set on two aligned lines and the widest
+    // line stays inside the column.
     let required = format!(
         "<div class=\"plan-work\"><div class=\"work-label\">\
          Required capacity at 125% of gross, W</div>{}</div>",
         equation(&format!(
-            "\\text{{W}} = \\text{{Gross load at hook}} \\times {ratio} = \
-             {} \\times {ratio} = {}\\ \\text{{kg}}",
+            "\\begin{{aligned}}\\text{{W}} &= \\text{{Gross load at hook}} \\times {ratio} \\\\ &= {} \\times {ratio} = {}\\ \\text{{kg}}\\end{{aligned}}",
             tex_num(Some(gross), 2),
             tex_num(Some(applied_load), 2)
         ))
@@ -1377,7 +1379,7 @@ mod tests {
         let html = report(example_crane(), &["crane"]);
         assert!(html.contains("<div class=\"work-label\">Required capacity at 125% of gross, W</div>"));
         assert!(html.contains(
-            "\\[\\text{W} = \\text{Gross load at hook} \\times 1.25 = 2{,}000.00 \\times 1.25 = 2{,}500.00\\ \\text{kg}\\]"
+            "\\[\\begin{aligned}\\text{W} &= \\text{Gross load at hook} \\times 1.25 \\\\ &= 2{,}000.00 \\times 1.25 = 2{,}500.00\\ \\text{kg}\\end{aligned}\\]"
         ));
     }
 
@@ -1424,9 +1426,7 @@ mod tests {
         let usage_formula = html.find("\\text{Usage} =").unwrap();
         assert!(usage_label < usage_formula);
         let required_label = html.find("Required capacity at 125% of gross, W").unwrap();
-        let required_formula = html
-            .find("\\text{W} = \\text{Gross load at hook}")
-            .unwrap();
+        let required_formula = html.find("\\text{W} =").unwrap();
         assert!(required_label < required_formula);
     }
 
@@ -1460,7 +1460,7 @@ mod tests {
             solve_crane(&crate::crane::CraneInputs::default(), 2000.0).unwrap(),
             &["crane"],
         );
-        assert!(html.contains("\\text{W} = \\text{Gross load at hook}"));
+        assert!(html.contains("\\text{W} &="));
         assert!(!html.contains("\\text{Usage} ="));
     }
 

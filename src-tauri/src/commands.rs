@@ -7,11 +7,11 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
-use crate::crane::{solve_crane, CraneInputs};
+use crate::crane::{solve_crane_with, CraneInputs};
 use crate::dto::{build_catalog, table_for, AppState, Catalog, ChartImport, ChartTable, PlanSignoff, SolveAll};
 use crate::excel::{
     self, boom_changed, forget_chart, imported_inputs, radius_changed, LoadChartData,
-};use crate::nonuniform::{solve_nonuniform, NonuniformResult};
+};use crate::nonuniform::{solve_nonuniform_with, NonuniformResult};
 use crate::outrigger::solve_outrigger;
 use crate::report::{build_report_html, wrap_katex_with, ReportInputs};
 use crate::sling::solve_one_leg;
@@ -187,7 +187,7 @@ fn solve_all_internal(state: &AppState) -> SolveAll {
         .map(|item| item.subtotal())
         .collect();
 
-    let crane = match solve_crane(&state.crane, totals.gross) {
+    let crane = match solve_crane_with(&state.crane, totals.gross, state.safety) {
         Ok(result) => crate::dto::Section::solved(result),
         Err(error) => crate::dto::Section::failed(error.0),
     };
@@ -202,12 +202,12 @@ fn solve_all_internal(state: &AppState) -> SolveAll {
         Err(error) => crate::dto::Section::failed(error.0),
     };
 
-    let nonuniform = match solve_nonuniform(&state.nonuniform, totals.gross) {
+    let nonuniform = match solve_nonuniform_with(&state.nonuniform, totals.gross, state.safety) {
         Ok(result) => crate::dto::Section::solved(result),
         Err(error) => crate::dto::Section::failed(error.0),
     };
 
-    let tandem = match solve_nonuniform(&state.tandem, totals.gross) {
+    let tandem = match solve_nonuniform_with(&state.tandem, totals.gross, state.safety) {
         Ok(result) => crate::dto::Section::solved(result),
         Err(error) => crate::dto::Section::failed(error.0),
     };
@@ -262,7 +262,7 @@ pub fn import_chart(
         .map(|name| name.to_string_lossy().to_string())
         .unwrap_or_else(|| "workbook.xlsx".to_string());
     let gross = state.totals().gross;
-    let crane = imported_inputs(&state.crane, &chart, &name, gross);
+    let crane = imported_inputs(&state.crane, &chart, &name, gross, state.safety);
     let table = table_for(&chart, crane.chart_boom);
     *holder.chart.lock().expect("chart holder poisoned") = Some(chart);
     Ok(ChartImport { crane, table })
@@ -272,7 +272,12 @@ pub fn import_chart(
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum ChartAction {
-    Boom { boom: f64, gross: f64 },
+    Boom {
+        boom: f64,
+        gross: f64,
+        #[serde(default)]
+        safety: crate::calc::SafetyRule,
+    },
     Radius { radius: f64 },
     Jib {
         config: String,
@@ -280,6 +285,8 @@ pub enum ChartAction {
         offset: Option<f64>,
         #[serde(default)]
         gross: f64,
+        #[serde(default)]
+        safety: crate::calc::SafetyRule,
     },
     Forget,
     Manual { row: crate::crane::ChartRow },
@@ -313,18 +320,23 @@ pub fn chart_update(
             length,
             offset,
             gross,
+            safety,
         } => {
             let guard = holder.chart.lock().expect("chart holder poisoned");
             let chart = guard.as_ref().ok_or("No workbook is loaded.")?;
             Ok(ChartUpdate {
-                crane: excel::jib_changed(&crane, chart, &config, length, offset, gross),
+                crane: excel::jib_changed(&crane, chart, &config, length, offset, gross, safety),
                 table: None,
             })
         }
-        ChartAction::Boom { boom, gross } => {
+        ChartAction::Boom {
+            boom,
+            gross,
+            safety,
+        } => {
             let guard = holder.chart.lock().expect("chart holder poisoned");
             let chart = guard.as_ref().ok_or("No workbook is loaded.")?;
-            let updated = boom_changed(&crane, chart, boom, gross);
+            let updated = boom_changed(&crane, chart, boom, gross, safety);
             let table = table_for(chart, updated.chart_boom);
             Ok(ChartUpdate {
                 crane: updated,

@@ -8,8 +8,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::calc::{crane_usage_band, UsageState};
-use crate::crane::{CraneResult, DESIGN_LOAD_MARGIN};
+use crate::calc::UsageState;
+use crate::crane::CraneResult;
 use crate::dto::PlanSignoff;
 use crate::model::{LiftTotals, LoadItem, TackleItem};
 use crate::nonuniform::{NonuniformResult, TandemResult};
@@ -293,15 +293,6 @@ fn css_string(value: &str) -> String {
 // ---------------------------------------------------------------------------
 // The crane design load
 // ---------------------------------------------------------------------------
-
-/// Crane design load `W = gross load at hook x 1.25`.
-pub fn design_load_from_gross(gross: f64) -> f64 {
-    if gross <= 0.0 {
-        0.0
-    } else {
-        gross * DESIGN_LOAD_MARGIN
-    }
-}
 
 // ---------------------------------------------------------------------------
 // The document
@@ -600,7 +591,7 @@ fn metrics_table(crane: &CraneResult, gross: f64) -> String {
         .map(|usage| format!("{:.2}%", usage))
         .unwrap_or_else(|| "\u{2014}".to_string());
     let required_value = if gross > 0.0 {
-        fmt(Some(design_load_from_gross(gross)), 2, "kg")
+        fmt(Some(crane.safety.required(gross).unwrap_or(0.0)), 2, "kg")
     } else {
         "\u{2014}".to_string()
     };
@@ -626,7 +617,7 @@ fn metrics_table(crane: &CraneResult, gross: f64) -> String {
         .unwrap_or_else(|| "\u{2014}".to_string());
     let config_value = format!("{boom_value} / {radius_value} / {angle_value}");
     let (usage_band, usage_sub): (String, String) =
-        match crane.capacity_usage_percent.map(crane_usage_band) {
+        match crane.capacity_usage_percent.and(crane.capacity_band) {
             Some(UsageState::Over) => (
                 "<span class=\"metric-band over\">WARNING</span>".to_string(),
                 "over chart capacity".to_string(),
@@ -637,7 +628,7 @@ fn metrics_table(crane: &CraneResult, gross: f64) -> String {
             ),
             Some(UsageState::Caution) => (
                 "<span class=\"metric-band caution\">CAUTION</span>".to_string(),
-                "past the 80% allowable".to_string(),
+                format!("past the {} allowable", crane.safety.usage_label()),
             ),
             None => {
                 let message = if crane.chart_capacity_kg.is_some() {
@@ -673,7 +664,11 @@ fn metrics_table(crane: &CraneResult, gross: f64) -> String {
             "at this radius / boom angle",
         ),
         usage_cell,
-        metric_cell("Required capacity at 125% of gross", &required_value, ""),
+        metric_cell_aside(
+            "Required capacity",
+            &required_value,
+            &format!("gross {}", crane.safety.factor_text()),
+        ),
         metric_cell("Crane rating", &booked_value, ""),
         metric_cell("Boom / radius / angle", &config_value, ""),
     )
@@ -1103,8 +1098,8 @@ fn crane_workings(crane: &CraneResult, gross: f64) -> String {
     // the right column reads.
     // W is a crane load-chart sizing load. It belongs to the crane check only
     // and is deliberately not used by the sling sections.
-    let applied_load = design_load_from_gross(gross);
-    let ratio = tex_num(Some(DESIGN_LOAD_MARGIN), 2);
+    let applied_load = crane.safety.required(gross).unwrap_or(0.0);
+    let factor = crane.safety.factor_latex();
     let usage = crane.capacity_usage_percent;
 
     // The inline product is wider than the right-hand column at the report's
@@ -1112,9 +1107,9 @@ fn crane_workings(crane: &CraneResult, gross: f64) -> String {
     // line stays inside the column.
     let required = format!(
         "<div class=\"plan-work\"><div class=\"work-label\">\
-         Required capacity at 125% of gross, W</div>{}</div>",
+         Required capacity, W</div>{}</div>",
         equation(&format!(
-            "\\begin{{aligned}}\\text{{W}} &= \\text{{Gross load at hook}} \\times {ratio} \\\\ &= {} \\times {ratio} = {}\\ \\text{{kg}}\\end{{aligned}}",
+            "\\begin{{aligned}}\\text{{W}} &= \\text{{Gross load at hook}} {factor} \\\\ &= {} {factor} = {}\\ \\text{{kg}}\\end{{aligned}}",
             tex_num(Some(gross), 2),
             tex_num(Some(applied_load), 2)
         ))
@@ -1154,7 +1149,7 @@ fn crane_workings(crane: &CraneResult, gross: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::crane::{example_crane_inputs, solve_crane};
+    use crate::crane::{example_crane_inputs, solve_crane, solve_crane_with};
     use crate::model::{LoadItem, TackleItem};
 
     fn example_crane() -> CraneResult {
@@ -1177,10 +1172,14 @@ mod tests {
 
     fn report(crane: CraneResult, include: &[&str]) -> String {
         let inputs = ReportInputs {
-            totals: LiftTotals::of(&[LoadItem {
-                weight_kg: 2000.0,
-                ..LoadItem::default()
-            }], &[] as &[TackleItem]),
+            totals: LiftTotals::with_rule(
+                &[LoadItem {
+                    weight_kg: 2000.0,
+                    ..LoadItem::default()
+                }],
+                &[] as &[TackleItem],
+                crane.safety,
+            ),
             crane: Some(crane),
             ..ReportInputs::default()
         };
@@ -1358,7 +1357,8 @@ mod tests {
              <span class=\"metric-v\">16,000.00 kg</span>",
             "<span class=\"metric-k\">Gross load at hook</span>\
              <span class=\"metric-v\">2,000.00 kg</span>",
-            "<span class=\"metric-k\">Required capacity at 125% of gross</span>\
+            "<span class=\"metric-k\">Required capacity</span>\
+             <span class=\"metric-aside\">gross \u{00d7} 1.25</span></span>\
              <span class=\"metric-v\">2,500.00 kg</span>",
             "<span class=\"metric-k\">Boom / radius / angle</span>\
              <span class=\"metric-v\">40.00 m / 8.00 m / 48.00\u{00b0}</span>",
@@ -1375,9 +1375,41 @@ mod tests {
     }
 
     #[test]
+    fn each_rule_prints_its_own_factor_and_required_capacity() {
+        for (rule, latex, note, required) in [
+            (
+                crate::calc::SafetyRule::Lattice,
+                "\\times 1.15",
+                "gross \u{00d7} 1.15",
+                "2,300.00 kg",
+            ),
+            (
+                crate::calc::SafetyRule::Chart75,
+                "\\div 0.75",
+                "gross \u{00f7} 0.75",
+                "2,666.67 kg",
+            ),
+        ] {
+            let crane = solve_crane_with(&example_crane_inputs(), 2000.0, rule).unwrap();
+            let html = report(crane, &["crane"]);
+            assert!(
+                html.contains(&format!(
+                    "\\text{{Gross load at hook}} {latex} \\\\ &= 2{{,}}000.00 {latex}"
+                )),
+                "missing the {latex} working"
+            );
+            assert!(
+                html.contains(&format!("<span class=\"metric-aside\">{note}</span>")),
+                "missing the {note} note"
+            );
+            assert!(html.contains(required), "missing {required}");
+        }
+    }
+
+    #[test]
     fn the_design_load_equation_is_the_references_own_string() {
         let html = report(example_crane(), &["crane"]);
-        assert!(html.contains("<div class=\"work-label\">Required capacity at 125% of gross, W</div>"));
+        assert!(html.contains("<div class=\"work-label\">Required capacity, W</div>"));
         assert!(html.contains(
             "\\[\\begin{aligned}\\text{W} &= \\text{Gross load at hook} \\times 1.25 \\\\ &= 2{,}000.00 \\times 1.25 = 2{,}500.00\\ \\text{kg}\\end{aligned}\\]"
         ));
@@ -1425,7 +1457,7 @@ mod tests {
         let usage_label = html.find("Usage, % of chart capacity").unwrap();
         let usage_formula = html.find("\\text{Usage} =").unwrap();
         assert!(usage_label < usage_formula);
-        let required_label = html.find("Required capacity at 125% of gross, W").unwrap();
+        let required_label = html.find("Required capacity, W").unwrap();
         let required_formula = html.find("\\text{W} =").unwrap();
         assert!(required_label < required_formula);
     }
@@ -1820,7 +1852,7 @@ mod tests {
         let html = build_report_html(&inputs, &["crane".to_string()]);
         let figure = html.find("class=\"plan-figure\"").unwrap();
         let diagram = html.find("class=\"working-diagram\"").unwrap();
-        let required = html.find("Required capacity at 125% of gross, W").unwrap();
+        let required = html.find("Required capacity, W").unwrap();
         let usage = html.find("Usage, % of chart capacity").unwrap();
         let lines = html.find("class=\"plan-lines\"").unwrap();
         let end = figure + html[figure..].find("</section>").unwrap();

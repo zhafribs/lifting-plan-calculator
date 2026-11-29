@@ -3,8 +3,10 @@
 //!
 //! All masses are handled in kilogram, and — following common rigging
 //! convention — a weighed mass is treated as weight-force (kgf) for tension
-//! purposes. The chart capacity must be at least 125% of the gross load; the
-//! crane may use at most 80% of the chart (a 25% margin).
+//! purposes. The crane is checked under one of three safety rules: a 1.25
+//! dynamic margin on the gross (a telescopic boom, the default and an 80% chart
+//! limit), a 1.15 margin (a lattice boom, 86.95%), or a 75% chart utilisation
+//! cap (`gross / 0.75`).
 //!
 //! Three rules govern this file:
 //!
@@ -15,10 +17,10 @@
 //! 2. **Errors are values the UI can show, not crashes.** Anything a half-filled
 //!    form can produce returns an [`CalcException`] carrying the source's own
 //!    wording, because that sentence is the one an operator already recognises.
-//! 3. **The crane margin is the owner's rule, not the source's.** The source
-//!    used a 75% ratio (`gross / 0.75`); this app adds 25% to the gross
-//!    (`gross x 1.25`), so the crane may use 80% of the chart. ADR-0011 records
-//!    the change and the arithmetic that separates the two.
+//! 3. **The crane rule is the owner's, not the source's.** The source used one
+//!    fixed 75% ratio (`gross / 0.75`); this app offers the rule as a per-plan
+//!    choice and checks the crane against the chosen one. ADR-0011 records the
+//!    arithmetic that separates the ratios; ADR-0012 records the choice.
 
 use std::fmt;
 
@@ -245,11 +247,124 @@ pub fn lookup_chart_capacity(rows: &[(f64, f64)], radius: f64) -> Result<f64, Ch
 /// The measurements one load line carries, regardless of which type is active.
 pub const DEFAULT_DENSITY_KG_M3: f64 = 7850.0;
 
-/// The chart capacity must be at least this multiple of the gross load.
+/// The default dynamic margin: a telescopic boom.
 pub const CRANE_LOAD_MARGIN: f64 = 1.25;
-
-/// The share of chart capacity a plan may use: 1 / margin (80%).
+/// The default share of chart capacity a plan may use: 1 / margin (80%).
 pub const CRANE_USAGE_LIMIT: f64 = 1.0 / CRANE_LOAD_MARGIN;
+
+/// The safety rule a plan is checked under.
+///
+/// Telescopic and lattice booms carry a dynamic allowance applied to the gross
+/// load; the chart option is a client utilisation cap (the chart must be at
+/// least `gross / 0.75`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
+pub enum SafetyRule {
+    #[default]
+    #[serde(rename = "telescopic_1_25")]
+    Telescopic,
+    #[serde(rename = "lattice_1_15")]
+    Lattice,
+    #[serde(rename = "chart_75")]
+    Chart75,
+}
+
+impl SafetyRule {
+    pub const ALL: [Self; 3] = [Self::Telescopic, Self::Lattice, Self::Chart75];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Telescopic => "telescopic_1_25",
+            Self::Lattice => "lattice_1_15",
+            Self::Chart75 => "chart_75",
+        }
+    }
+
+    /// The value the top chip and the card show.
+    pub fn short(self) -> &'static str {
+        match self {
+            Self::Telescopic => "1.25",
+            Self::Lattice => "1.15",
+            Self::Chart75 => "75%",
+        }
+    }
+
+    /// The option's name in the card.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Telescopic => "Telescopic boom \u{2014} 1.25",
+            Self::Lattice => "Lattice boom \u{2014} 1.15",
+            Self::Chart75 => "75% of load chart",
+        }
+    }
+
+    /// The one-line reason under the card.
+    pub fn detail(self) -> &'static str {
+        match self {
+            Self::Telescopic => "25% dynamic allowance on the gross load.",
+            Self::Lattice => "15% dynamic allowance on the gross load.",
+            Self::Chart75 => "Keep the crane at or below 75% of the charted capacity.",
+        }
+    }
+
+    /// The factor in the printed LaTeX working.
+    pub fn factor_latex(self) -> &'static str {
+        match self {
+            Self::Telescopic => "\\times 1.25",
+            Self::Lattice => "\\times 1.15",
+            Self::Chart75 => "\\div 0.75",
+        }
+    }
+
+    /// How the required capacity is written in the plan.
+    pub fn factor_text(self) -> &'static str {
+        match self {
+            Self::Telescopic => "\u{00d7} 1.25",
+            Self::Lattice => "\u{00d7} 1.15",
+            Self::Chart75 => "\u{00f7} 0.75",
+        }
+    }
+
+    /// Minimum charted capacity for a gross load.
+    pub fn required(self, gross: f64) -> CalcResult<f64> {
+        match self {
+            Self::Telescopic => required_chart_capacity(gross, CRANE_LOAD_MARGIN),
+            Self::Lattice => required_chart_capacity(gross, 1.15),
+            Self::Chart75 => {
+                if gross < 0.0 {
+                    return Err(err("Total lift weight cannot be negative."));
+                }
+                Ok(gross / 0.75)
+            }
+        }
+    }
+
+    /// The share of chart capacity a plan may use.
+    pub fn usage_limit(self) -> f64 {
+        match self {
+            Self::Telescopic => CRANE_USAGE_LIMIT,
+            Self::Lattice => 1.0 / 1.15,
+            Self::Chart75 => 0.75,
+        }
+    }
+
+    pub fn usage_percent(self) -> f64 {
+        self.usage_limit() * 100.0
+    }
+
+    /// The allowable window as the plan prints it.
+    ///
+    /// A window that is not a whole percentage is truncated, not rounded: the
+    /// printed figure then never claims more room than the exact limit allows
+    /// (the lattice rule is 86.9565%, printed 86.95%).
+    pub fn usage_label(self) -> String {
+        let percent = self.usage_percent();
+        if (percent - percent.round()).abs() < 1e-9 {
+            format!("{percent:.0}%")
+        } else {
+            format!("{:.2}%", (percent * 100.0).floor() / 100.0)
+        }
+    }
+}
 
 /// How a crane's usage is banded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -285,8 +400,12 @@ impl UsageState {
 /// One classifier for every surface that shows a crane's usage — the source
 /// wrote this twice and the two had already drifted, which is exactly the
 /// failure a single classifier prevents.
-pub fn crane_usage_band(usage_percent: f64) -> UsageState {
-    if usage_percent <= CRANE_USAGE_LIMIT * 100.0 {
+pub fn crane_usage_band(usage_percent: f64, usage_limit: f64) -> UsageState {
+    // The lattice window is not a binary fraction: a chart exactly at
+    // `gross x 1.15` computes 86.95652173913045%, a hair above the limit's own
+    // 86.95652173913044%. Without the tolerance that plan reads CAUTION, which
+    // contradicts "at or below the window is WITHIN LIMIT".
+    if usage_percent <= usage_limit * 100.0 + 1e-9 {
         UsageState::Within
     } else if usage_percent <= 100.0 {
         UsageState::Caution
@@ -399,22 +518,47 @@ mod tests {
     }
 
     #[test]
-    fn usage_bands_follow_the_25_percent_margin() {
-        assert_eq!(crane_usage_band(0.0), UsageState::Within);
-        assert_eq!(crane_usage_band(79.99), UsageState::Within);
-        assert_eq!(crane_usage_band(80.0), UsageState::Within);
-        assert_eq!(crane_usage_band(80.1), UsageState::Caution);
-        assert_eq!(crane_usage_band(100.0), UsageState::Caution);
-        assert_eq!(crane_usage_band(100.1), UsageState::Over);
+    fn usage_bands_follow_each_rule() {
+        let limit = SafetyRule::Telescopic.usage_limit();
+        assert_eq!(crane_usage_band(0.0, limit), UsageState::Within);
+        assert_eq!(crane_usage_band(79.99, limit), UsageState::Within);
+        assert_eq!(crane_usage_band(80.0, limit), UsageState::Within);
+        assert_eq!(crane_usage_band(80.1, limit), UsageState::Caution);
+        assert_eq!(crane_usage_band(100.0, limit), UsageState::Caution);
+        assert_eq!(crane_usage_band(100.1, limit), UsageState::Over);
+        assert_eq!(
+            crane_usage_band(75.0, SafetyRule::Chart75.usage_limit()),
+            UsageState::Within
+        );
+        assert_eq!(
+            crane_usage_band(75.1, SafetyRule::Chart75.usage_limit()),
+            UsageState::Caution
+        );
+        assert_eq!(
+            crane_usage_band(86.95, SafetyRule::Lattice.usage_limit()),
+            UsageState::Within
+        );
+        // Exactly at the required capacity is exactly at the window, even
+        // though the division lands a hair above the limit's own figure.
+        let required = SafetyRule::Lattice.required(14_248.0).unwrap();
+        let exact = chart_usage_percent(14_248.0, required).unwrap();
+        assert_eq!(
+            crane_usage_band(exact, SafetyRule::Lattice.usage_limit()),
+            UsageState::Within
+        );
     }
 
     #[test]
-    fn required_chart_capacity_is_the_25_percent_margin() {
+    fn each_rule_produces_its_required_capacity() {
+        assert!((SafetyRule::Telescopic.required(10_000.0).unwrap() - 12_500.0).abs() < 1e-9);
+        assert!((SafetyRule::Lattice.required(10_000.0).unwrap() - 11_500.0).abs() < 1e-9);
         assert!(
-            (required_chart_capacity(10_000.0, CRANE_LOAD_MARGIN).unwrap() - 12_500.0).abs()
-                < 1e-9
+            (SafetyRule::Chart75.required(10_000.0).unwrap() - 13_333.333333333334).abs() < 1e-6
         );
         assert!((CRANE_USAGE_LIMIT - 0.8).abs() < 1e-12);
+        assert_eq!(SafetyRule::Chart75.usage_label(), "75%");
+        assert_eq!(SafetyRule::Telescopic.usage_label(), "80%");
+        assert_eq!(SafetyRule::Lattice.usage_label(), "86.95%");
     }
 
     #[test]

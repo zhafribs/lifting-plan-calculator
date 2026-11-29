@@ -22,6 +22,12 @@ test("the build key ignores object key order but not value changes", () => {
   );
 });
 
+test("a changed safety rule rebuilds the report", () => {
+  const base = { state: { load_items: [], safety: "telescopic_1_25" }, include: ["crane"] };
+  const other = { state: { load_items: [], safety: "chart_75" }, include: ["crane"] };
+  assert.notEqual(buildReportKey(base), buildReportKey(other));
+});
+
 test("array order is part of the key", () => {
   assert.notEqual(
     buildReportKey({ pageBreaks: ["crane", "uniform"] }),

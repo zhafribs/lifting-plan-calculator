@@ -471,9 +471,15 @@ pub struct TandemResult {
     pub crane_usage_state_a: Option<UsageState>,
     pub crane_usage_state_b: Option<UsageState>,
     pub equipment_ok: Option<bool>,
-    /// True when at least one entered crane sits outside the 80% window.
+    /// True when at least one entered crane sits outside the rule's window.
     pub crane_risk_flag: Option<bool>,
     pub setup_swl: f64,
+    /// The safety rule the two crane bands were computed under.
+    pub safety: calc::SafetyRule,
+    /// The share of charted capacity the rule allows, as a percentage.
+    pub usage_limit_percent: f64,
+    /// That window as the screens print it (`80%`, `86.95%`, `75%`).
+    pub usage_label: String,
 }
 
 /// The 2-leg asymmetric bridle with a clevis shortening grab hook.
@@ -683,6 +689,7 @@ pub fn tandem_projected_distances(
 pub fn solve_tandem_2_crane(
     inputs: &NonuniformInputs,
     load_weight: f64,
+    safety: calc::SafetyRule,
 ) -> Result<TandemResult, NonuniformInputError> {
     let method = tandem_method(&inputs.scenario)?;
     let dist_a = number(inputs.dist_a, "Distance from crane 1 hook to COG", true)?;
@@ -863,8 +870,8 @@ pub fn solve_tandem_2_crane(
 
     let crane_risk_flag = match (crane_usage_a, crane_usage_b) {
         (Some(first), Some(second)) => {
-            Some(!matches!(calc::crane_usage_band(first), UsageState::Within)
-                || !matches!(calc::crane_usage_band(second), UsageState::Within))
+            Some(!matches!(calc::crane_usage_band(first, safety.usage_limit()), UsageState::Within)
+                || !matches!(calc::crane_usage_band(second, safety.usage_limit()), UsageState::Within))
         }
         _ => None,
     };
@@ -939,13 +946,18 @@ pub fn solve_tandem_2_crane(
         crane_rated_b,
         crane_usage_a,
         crane_usage_b,
-        // A state rather than a string, because "within 80%", "between 80% and
-        // the chart" and "over the chart" are three different things.
-        crane_usage_state_a: crane_usage_a.map(calc::crane_usage_band),
-        crane_usage_state_b: crane_usage_b.map(calc::crane_usage_band),
+        // A state rather than a string, because "within the allowable window",
+        // "between it and the chart" and "over the chart" are three things.
+        crane_usage_state_a: crane_usage_a
+            .map(|usage| calc::crane_usage_band(usage, safety.usage_limit())),
+        crane_usage_state_b: crane_usage_b
+            .map(|usage| calc::crane_usage_band(usage, safety.usage_limit())),
         equipment_ok,
         crane_risk_flag,
         setup_swl: load,
+        safety,
+        usage_limit_percent: safety.usage_percent(),
+        usage_label: safety.usage_label(),
     })
 }
 
@@ -974,12 +986,20 @@ pub fn solve_nonuniform(
     inputs: &NonuniformInputs,
     load_weight: f64,
 ) -> Result<NonuniformResult, NonuniformInputError> {
+    solve_nonuniform_with(inputs, load_weight, calc::SafetyRule::default())
+}
+
+pub fn solve_nonuniform_with(
+    inputs: &NonuniformInputs,
+    load_weight: f64,
+    safety: calc::SafetyRule,
+) -> Result<NonuniformResult, NonuniformInputError> {
     match inputs.scenario.as_str() {
         "asym_2leg_shortening" => {
             Ok(NonuniformResult::Asym(solve_asym_2leg(inputs, load_weight)?))
         }
         "tandem_aligned_pivot" | "tandem_top_lug" => Ok(NonuniformResult::Tandem(
-            solve_tandem_2_crane(inputs, load_weight)?,
+            solve_tandem_2_crane(inputs, load_weight, safety)?,
         )),
         other => Err(err(&format!("Unknown nonuniform scenario: {other}"))),
     }
@@ -1176,7 +1196,7 @@ mod tests {
             tilt_angle: 90.0,
             ..NonuniformInputs::default()
         };
-        let result = solve_tandem_2_crane(&inputs, 60000.0).unwrap();
+        let result = solve_tandem_2_crane(&inputs, 60000.0, calc::SafetyRule::default()).unwrap();
         assert!((result.dist_b_new - 0.0).abs() < TOL);
         assert!((result.span_new - 2.0).abs() < TOL);
         assert!((result.share_a_tilt - 0.0).abs() < TOL);
@@ -1194,7 +1214,7 @@ mod tests {
             tilt_angle: 0.0,
             ..NonuniformInputs::default()
         };
-        let result = solve_tandem_2_crane(&inputs, 60000.0).unwrap();
+        let result = solve_tandem_2_crane(&inputs, 60000.0, calc::SafetyRule::default()).unwrap();
         assert!((result.dist_b_new - 5.0).abs() < TOL);
         assert!((result.lug2_travel - 0.0).abs() < TOL);
         assert!((result.span_new - 8.0).abs() < TOL);
@@ -1215,7 +1235,7 @@ mod tests {
             crane_rated_b: 68000.0,
             ..NonuniformInputs::default()
         };
-        let result = solve_tandem_2_crane(&inputs, 60000.0).unwrap();
+        let result = solve_tandem_2_crane(&inputs, 60000.0, calc::SafetyRule::default()).unwrap();
         assert!((result.crane_usage_a.unwrap() - 75.0).abs() < TOL);
         assert!((result.crane_usage_b.unwrap() - 88.23529411764706).abs() < TOL);
         assert_eq!(result.crane_usage_state_a, Some(UsageState::Within));

@@ -150,8 +150,9 @@ export function createCraneScreen(ctx) {
               style: { margin: "12px 0 0" },
               text:
                 "Matrix charts (boom lengths across the top) are read at the selected boom; " +
-                "the working radius is suggested as the farthest charted radius that still " +
-                "meets the 25% margin rule.",
+                "the working radius is suggested, when the chart is imported or the boom " +
+                "changes, as the farthest charted radius that still meets the required " +
+                "capacity for the selected safety factor.",
             }),
           ),
         }),
@@ -317,7 +318,9 @@ export function createCraneScreen(ctx) {
             disabled: !allowed,
           });
           radio.checked = key === config && allowed;
-          radio.addEventListener("change", () => store.chooseJib({ config: key }));
+          radio.addEventListener("change", () => {
+            if (radio.checked) store.chooseJib({ config: key });
+          });
           return el(
             "label",
             {
@@ -501,7 +504,11 @@ export function createCraneScreen(ctx) {
         result.capacity_status,
       ),
     );
-    checkMeter.replaceChildren(usage === null || usage === undefined ? el("div", {}) : meter(usage, band));
+    checkMeter.replaceChildren(
+      usage === null || usage === undefined
+        ? el("div", {})
+        : meter(usage, band, result.usage_limit_percent, result.usage_label),
+    );
 
     checkRows.replaceChildren(
       kvRows([

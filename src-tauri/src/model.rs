@@ -9,8 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 
-use crate::calc::{self, DEFAULT_DENSITY_KG_M3};
-use crate::calc::LoadType;
+use crate::calc::{self, LoadType, SafetyRule, DEFAULT_DENSITY_KG_M3};
 
 static NEXT_LINE_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -157,13 +156,14 @@ pub struct LiftTotals {
     pub tackle: f64,
     pub gross: f64,
     pub required_chart_capacity: f64,
+    /// The safety rule the required capacity was computed under.
+    #[serde(default)]
+    pub safety: SafetyRule,
     /// Whether the minimum crane rating is exceeded.
     ///
     /// Kept as the source writes it — and as written it is **always false**:
-    /// the required capacity is `gross x 1.25`, which is greater than `gross`
-    /// for any positive gross. The source has the same arithmetic, so the flag
-    /// stays; changing the rule here would make this the only place the two
-    /// differ.
+    /// every rule's required capacity is greater than `gross` for a positive
+    /// gross. The source has the same arithmetic, so the flag stays.
     pub over_limit: bool,
     /// Every lift and its own total, in the order the lines were entered.
     #[serde(default)]
@@ -184,8 +184,18 @@ impl LiftTotals {
     /// Sum a lift's lines.
     ///
     /// `required_chart_capacity` is the one figure here that is not a sum of
-    /// the others: it is the crane capacity the lift needs under the 25% margin.
+    /// the others: it is the crane capacity the lift needs under the default
+    /// safety rule.
     pub fn of(load_items: &[LoadItem], tackle_items: &[TackleItem]) -> LiftTotals {
+        Self::with_rule(load_items, tackle_items, SafetyRule::default())
+    }
+
+    /// The same totals under a chosen safety rule.
+    pub fn with_rule(
+        load_items: &[LoadItem],
+        tackle_items: &[TackleItem],
+        safety: SafetyRule,
+    ) -> LiftTotals {
         // Lines under one lift are lifted together and add up. Different lifts
         // are alternatives, so the plan is sized by the heaviest one rather
         // than by everything on the sheet.
@@ -226,12 +236,13 @@ impl LiftTotals {
             None => (0.0, shared),
         };
         let gross = calc::gross_lift_weight(load, tackle).unwrap_or(0.0);
-        let required = calc::required_chart_capacity(gross, calc::CRANE_LOAD_MARGIN).unwrap_or(0.0);
+        let required = safety.required(gross).unwrap_or(0.0);
         LiftTotals {
             load,
             tackle,
             gross,
             required_chart_capacity: required,
+            safety,
             over_limit: required > 0.0 && gross > required,
             lifts,
         }
@@ -367,6 +378,23 @@ mod tests {
         assert!((totals.tackle - 100.0).abs() < 1e-9);
         assert!((totals.gross - 1600.0).abs() < 1e-9);
         assert!((totals.required_chart_capacity - 1600.0 * 1.25).abs() < 1e-9);
+    }
+
+    #[test]
+    fn each_rule_sizes_the_crane_with_its_own_factor_and_records_it() {
+        let load = LoadItem {
+            weight_kg: 1600.0,
+            ..LoadItem::default()
+        };
+        for (rule, expected) in [
+            (SafetyRule::Telescopic, 2000.0),
+            (SafetyRule::Lattice, 1840.0),
+            (SafetyRule::Chart75, 1600.0 / 0.75),
+        ] {
+            let totals = LiftTotals::with_rule(std::slice::from_ref(&load), &[], rule);
+            assert_eq!(totals.safety, rule);
+            assert!((totals.required_chart_capacity - expected).abs() < 1e-9);
+        }
     }
 
     #[test]

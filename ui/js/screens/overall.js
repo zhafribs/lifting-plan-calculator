@@ -21,6 +21,7 @@ import { blankLoadItem, blankTackleItem } from "../store.js";
 export function createOverallScreen(ctx) {
   const { store, catalog } = ctx;
   let structure = "";
+  let safetyShown = null;
   let loadTotalNodes = [];
   let tackleTotalNodes = [];
 
@@ -31,6 +32,57 @@ export function createOverallScreen(ctx) {
     "No lifting tackle yet. Add shackles, strops, the hook block — anything that rides with the load.",
   );
   const summaryBox = el("div", {});
+  const safetyChoices = el("div", {
+    class: "safety-choices",
+    role: "radiogroup",
+    "aria-label": "Safety factor",
+  });
+  const startRule = (catalog.safety_rules || []).find(
+    (rule) => rule.key === store.state.safety,
+  );
+  const nextStepText = el("p", {
+    class: "muted small",
+    style: { margin: "0 0 12px" },
+    text:
+      "The crane must be charted for at least the minimum rating shown above " +
+      `at the working radius — that is the ${startRule?.usage_label ?? "80%"} allowable window.`,
+  });
+
+  // The three rules, as radios rather than a select: the trade-off each one
+  // makes is read before it is chosen, not after. The options are built once;
+  // later changes only move the tick, so a keyboard user keeps their focus.
+  let safetyBuilt = false;
+  function paintSafety(state) {
+    if (!safetyBuilt) {
+      safetyBuilt = true;
+      safetyChoices.replaceChildren(
+        ...(catalog.safety_rules || []).map((rule) => {
+          const radio = el("input", { type: "radio", name: "safety-rule" });
+          radio.dataset.key = rule.key;
+          radio.addEventListener("change", () => {
+            if (!radio.checked) return;
+            store.update((s) => {
+              s.safety = rule.key;
+            });
+          });
+          return el(
+            "label",
+            { class: "check" },
+            radio,
+            el(
+              "span",
+              { class: "safety-text" },
+              el("span", { class: "t", text: rule.label }),
+              el("span", { class: "d", text: rule.detail }),
+            ),
+          );
+        }),
+      );
+    }
+    for (const radio of safetyChoices.querySelectorAll('input[type="radio"]')) {
+      radio.checked = radio.dataset.key === state.safety;
+    }
+  }
 
   const addLoad = el(
     "button",
@@ -84,6 +136,22 @@ export function createOverallScreen(ctx) {
         "div",
         { class: "stack pane" },
         card({
+          title: "Safety factor",
+          note: "The crane capacity rule",
+          body: el(
+            "div",
+            {},
+            safetyChoices,
+            el("p", {
+              class: "muted small",
+              style: { margin: "10px 2px 0" },
+              text:
+                "The required capacity and the crane's allowable usage follow this choice. " +
+                "Check the project's own specification before you change it.",
+            }),
+          ),
+        }),
+        card({
           title: "Load weight",
           note: "What the crane actually lifts",
           body: el("div", {}, loadRows, loadEmpty, el("div", { class: "mt12" }, addLoad)),
@@ -116,13 +184,7 @@ export function createOverallScreen(ctx) {
           body: el(
             "div",
             {},
-            el("p", {
-              class: "muted small",
-              style: { margin: "0 0 12px" },
-              text:
-                "The crane must be charted for at least the minimum rating shown above " +
-                "at the working radius — that is the 80% allowable window.",
-            }),
+            nextStepText,
             el(
               "button",
               {
@@ -373,6 +435,10 @@ export function createOverallScreen(ctx) {
       structure = key;
       buildRows(state);
     }
+    if (state.safety !== safetyShown) {
+      safetyShown = state.safety;
+      paintSafety(state);
+    }
     loadEmpty.style.display = state.load_items.length ? "none" : "";
     tackleEmpty.style.display = state.tackle_items.length ? "none" : "";
   }
@@ -401,6 +467,11 @@ export function createOverallScreen(ctx) {
 
     const totals = solved.totals;
     const lifts = totals.lifts || [];
+    const rule = (catalog.safety_rules || []).find((item) => item.key === totals.safety) ||
+      (catalog.safety_rules || [])[0];
+    nextStepText.textContent =
+      "The crane must be charted for at least the minimum rating shown above at the " +
+      `working radius — that is the ${rule?.usage_label ?? "80%"} allowable window.`;
     const liftTotal = (lift) => lift.weight + (lift.tackle || 0);
     const governing = lifts.reduce(
       (best, lift) => (best === null || liftTotal(lift) > liftTotal(best) ? lift : best),
@@ -423,7 +494,7 @@ export function createOverallScreen(ctx) {
             "big one-line",
           ],
           [
-            "Min. crane rating (125% of gross)",
+            "Min. crane rating",
             fmt(totals.required_chart_capacity, 2, "kg"),
             totals.required_chart_capacity > 0 ? "caution" : "",
             "big one-line",

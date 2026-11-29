@@ -1086,16 +1086,19 @@ pub fn tandem_sections(
             "",
         ));
     }
-    out.push(subheading("Crane Rated Capacity Check (25% Margin):"));
+    out.push(subheading(&format!(
+        "Crane Rated Capacity Check ({} Allowable):",
+        result.safety.usage_label()
+    )));
     out.push(p(
         &format!(
             "The rated capacity is the figure read from the crane's own load chart \
              at the working radius, and it is the baseline this check is made \
              against. Usage is the share of that charted capacity the hook path \
              takes, so it is the demand over the charted figure and nothing else. \
-             At or below {}% the crane is \
+             At or below {} the crane is \
              within its allowable window; above the charted capacity it is over it.",
-            tex_num(Some(crate::calc::CRANE_USAGE_LIMIT * 100.0), 0)
+            result.safety.usage_label()
         ),
         "",
     ));
@@ -1130,12 +1133,15 @@ pub fn tandem_sections(
         )));
         // The band is stated in the Crane tab's own words, from the one
         // classifier both tabs read.
-        let state = crane_usage_band(usage);
+        let state = crane_usage_band(usage, result.safety.usage_limit());
         let tail = match state {
             UsageState::Within => ".",
             UsageState::Caution => {
-                " \u{2013} above the 80% allowable window, so the charted figure has \
-                 to be re-checked at the working radius before the lift."
+                &format!(
+                    " \u{2013} above the {} allowable window, so the charted figure \
+                     has to be re-checked at the working radius before the lift.",
+                    result.safety.usage_label()
+                )
             }
             UsageState::Over => {
                 " \u{2013} over its charted capacity, so the hook path has to be \
@@ -1156,9 +1162,9 @@ pub fn tandem_sections(
     if !rated {
         out.push(p(
             "Not calculated \u{2014} enter each crane's load chart capacity on the \
-             Tandem tab to complete the 25% margin check. A tandem lift is \
-             carried by two independent cranes, so each hook path is checked \
-             against its own booked rating.",
+             Tandem tab to complete the safety check. A tandem lift is carried \
+             by two independent cranes, so each hook path is checked against \
+             its own booked rating.",
             "",
         ));
     }
@@ -1379,9 +1385,9 @@ mod tests {
     #[test]
     fn a_crane_with_no_chart_capacity_says_so_rather_than_showing_zero_percent() {
         let html = tandem_html();
-        assert!(html.contains("Crane Rated Capacity Check (25% Margin):"));
+        assert!(html.contains("Crane Rated Capacity Check (80% Allowable):"));
         assert!(html.contains(
-            "Not calculated \u{2014} enter each crane's load chart capacity on the Tandem tab to complete the 25% margin check. A tandem lift is carried by two independent cranes, so each hook path is checked against its own booked rating."
+            "Not calculated \u{2014} enter each crane's load chart capacity on the Tandem tab to complete the safety check. A tandem lift is carried by two independent cranes, so each hook path is checked against its own booked rating."
         ));
         assert!(!html.contains("\\text{Usage}"));
     }

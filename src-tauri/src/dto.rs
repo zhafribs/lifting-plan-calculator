@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::calc::LoadType;
+use crate::calc::{LoadType, SafetyRule};
 use crate::crane::{CraneInputs, CraneResult};
 use crate::excel::{chart_table, LoadChartData};
 use crate::model::{LiftTotals, LoadItem, TackleItem};
@@ -44,11 +44,14 @@ pub struct AppState {
     pub sling: OneLegInputs,
     pub nonuniform: NonuniformInputs,
     pub tandem: NonuniformInputs,
+    /// The safety rule the crane is checked under; the default is the
+    /// telescopic 1.25 margin.
+    pub safety: SafetyRule,
 }
 
 impl AppState {
     pub fn totals(&self) -> LiftTotals {
-        LiftTotals::of(&self.load_items, &self.tackle_items)
+        LiftTotals::with_rule(&self.load_items, &self.tackle_items, self.safety)
     }
 }
 
@@ -141,7 +144,7 @@ pub struct Catalog {
     pub contact_name: String,
     pub contact_email: String,
     pub contact_phone: String,
-    pub usage_ratio: f64,
+    pub safety_rules: Vec<SafetyRuleDto>,
     pub load_types: Vec<LoadTypeDto>,
     pub chart_columns: Vec<ChartColumnDto>,
     pub ground_categories: Vec<String>,
@@ -159,6 +162,15 @@ pub struct Catalog {
     pub new_load_item: LoadItem,
     pub new_tackle_item: TackleItem,
     pub katex_files: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SafetyRuleDto {
+    pub key: String,
+    pub label: String,
+    pub detail: String,
+    pub short: String,
+    pub usage_label: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -272,7 +284,16 @@ pub fn build_catalog() -> Catalog {
         contact_name: "Zhafri Syazwi".to_string(),
         contact_email: "zhafribs@gmail.com".to_string(),
         contact_phone: "+60 11-2142 5200".to_string(),
-        usage_ratio: crate::calc::CRANE_USAGE_LIMIT,
+        safety_rules: SafetyRule::ALL
+            .iter()
+            .map(|rule| SafetyRuleDto {
+                key: rule.key().to_string(),
+                label: rule.label().to_string(),
+                detail: rule.detail().to_string(),
+                short: rule.short().to_string(),
+                usage_label: rule.usage_label(),
+            })
+            .collect(),
         load_types: LoadType::ORDER
             .iter()
             .map(|load_type| LoadTypeDto {

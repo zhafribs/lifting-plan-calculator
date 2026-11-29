@@ -111,6 +111,7 @@ fn main() {
         sling,
         nonuniform,
         tandem,
+        safety: Default::default(),
     };
 
     let solved = solve_all(&state);

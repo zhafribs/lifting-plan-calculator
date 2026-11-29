@@ -13,7 +13,15 @@ use crate::report::PageMargins;
 use crate::sling::HITCH_SPECS;
 
 pub const FORMAT: &str = "lifting-plan-calculator/plan";
-pub const VERSION: u32 = 1;
+/// The current file format.
+///
+/// 2 adds `safety` (the crane capacity rule) to the state. A 2.19.0 plan read
+/// by an older build would otherwise be checked under the default 1.25 while
+/// saying nothing about it, so the version is raised and the old build refuses
+/// it by name; a version-1 plan still opens here and is written as version 2.
+pub const VERSION: u32 = 2;
+/// The oldest format this build reads: version 1 carried no `safety`.
+const OLDEST_VERSION: u32 = 1;
 pub const MAX_BYTES: u64 = 4 * 1024 * 1024;
 
 const MAX_STRING: usize = 500;
@@ -124,8 +132,8 @@ impl PlanFile {
         if value.get("format").and_then(Value::as_str) != Some(FORMAT) {
             return Err("That file is not a Lifting Plan Calculator plan.".to_string());
         }
-        match value.get("version").and_then(Value::as_u64) {
-            Some(version) if version == VERSION as u64 => {}
+        let version = match value.get("version").and_then(Value::as_u64) {
+            Some(version) if (OLDEST_VERSION as u64..=VERSION as u64).contains(&version) => version,
             Some(version) => {
                 return Err(format!(
                     "That plan needs a newer version of the app (format {version}); \
@@ -133,7 +141,7 @@ impl PlanFile {
                 ))
             }
             None => return Err("The plan file has no format version.".to_string()),
-        }
+        };
         let state = value
             .get("state")
             .and_then(Value::as_object)
@@ -142,6 +150,12 @@ impl PlanFile {
             if !state.contains_key(key) {
                 return Err(format!("The plan file is missing '{key}'."));
             }
+        }
+        // `safety` arrived with format 2: every file this build writes carries
+        // it, so its absence there is damage, not an older plan. A version-1
+        // file legitimately has no rule and takes the default.
+        if version == VERSION as u64 && !state.contains_key("safety") {
+            return Err("The plan file is missing 'safety'.".to_string());
         }
         let report = value
             .get("report")
@@ -152,8 +166,11 @@ impl PlanFile {
                 return Err(format!("The plan file is missing 'report.{key}'."));
             }
         }
-        let plan: Self = serde_json::from_value(value)
+        let mut plan: Self = serde_json::from_value(value)
             .map_err(|error| format!("The plan file is damaged: {error}"))?;
+        // An older file is read as the current shape: the missing fields take
+        // their defaults and the next save writes the current version.
+        plan.version = VERSION;
         plan.validate()?;
         Ok(plan)
     }
@@ -177,6 +194,9 @@ impl PlanFile {
         if self.format != FORMAT {
             return Err("That is not a Lifting Plan Calculator plan.".to_string());
         }
+        // `parse` normalises an older file before validating, and `to_bytes`
+        // only ever writes the current shape, so anything else here is a bug
+        // rather than a plan the reader chose to accept.
         if self.version != VERSION {
             return Err(format!("Unsupported plan format {}.", self.version));
         }
@@ -697,6 +717,7 @@ mod tests {
                     ..nonuniform
                 },
                 tandem,
+                safety: crate::calc::SafetyRule::default(),
             },
             report: PlanReport {
                 sections: vec!["plan".to_string(), "crane".to_string()],
@@ -730,6 +751,25 @@ mod tests {
     }
 
     #[test]
+    fn the_safety_rule_round_trips_and_an_old_plan_gets_the_default() {
+        let mut plan = sample();
+        plan.state.safety = crate::calc::SafetyRule::Chart75;
+        assert_eq!(parsed(&plan).state.safety, crate::calc::SafetyRule::Chart75);
+
+        // A 2.18.x plan is version 1 and carries no rule: it opens under the
+        // telescopic margin it was checked under then, and is written as the
+        // current version so an older build then refuses it by name.
+        let mut value = serde_json::to_value(sample()).unwrap();
+        value["version"] = Value::from(1);
+        value["state"].as_object_mut().unwrap().remove("safety");
+        let old = PlanFile::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
+        assert_eq!(old.version, VERSION);
+        assert_eq!(old.state.safety, crate::calc::SafetyRule::Telescopic);
+        let written = String::from_utf8(old.to_bytes().unwrap()).unwrap();
+        assert!(written.contains(&format!("\"version\": {VERSION}")));
+    }
+
+    #[test]
     fn the_outrigger_linked_flags_round_trip() {
         let mut plan = sample();
         plan.state.outrigger.crane_mass_linked = false;
@@ -750,9 +790,17 @@ mod tests {
     #[test]
     fn a_newer_version_is_refused_by_name() {
         let mut value = serde_json::to_value(sample()).unwrap();
-        value["version"] = Value::from(2);
+        value["version"] = Value::from(VERSION + 1);
         let error = PlanFile::parse(&serde_json::to_vec(&value).unwrap()).unwrap_err();
-        assert!(error.contains("format 2"));
+        assert!(error.contains(&format!("format {}", VERSION + 1)));
+    }
+
+    #[test]
+    fn a_current_version_plan_without_its_rule_is_refused() {
+        let mut value = serde_json::to_value(sample()).unwrap();
+        value["state"].as_object_mut().unwrap().remove("safety");
+        let error = PlanFile::parse(&serde_json::to_vec(&value).unwrap()).unwrap_err();
+        assert!(error.contains("missing 'safety'"), "{error}");
     }
 
     #[test]

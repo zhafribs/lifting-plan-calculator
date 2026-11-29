@@ -9,7 +9,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::calc::{self, CalcException, UsageState, CRANE_LOAD_MARGIN};
+use crate::calc::{self, CalcException, SafetyRule, UsageState};
 use crate::figures::fmt;
 
 /// A crane input that cannot be solved, in words an operator can act on.
@@ -277,6 +277,12 @@ pub struct CraneResult {
     pub boom_m: Option<f64>,
     pub boom_angle_deg: Option<f64>,
     pub chart_rows: usize,
+    /// The safety rule the band was computed under.
+    pub safety: SafetyRule,
+    /// The share of charted capacity the rule allows, as a percentage.
+    pub usage_limit_percent: f64,
+    /// That window as the screens print it (`80%`, `86.95%`, `75%`).
+    pub usage_label: String,
 }
 
 /// The band colours, as the source publishes them for the report to reuse.
@@ -331,6 +337,14 @@ fn lookup_rated(
 /// means the workbook is in charge and the manual entry is a mirror of it,
 /// anything else means the operator's own line is the chart.
 pub fn solve_crane(inputs: &CraneInputs, gross: f64) -> Result<CraneResult, CraneInputException> {
+    solve_crane_with(inputs, gross, SafetyRule::default())
+}
+
+pub fn solve_crane_with(
+    inputs: &CraneInputs,
+    gross: f64,
+    safety: SafetyRule,
+) -> Result<CraneResult, CraneInputException> {
     if gross < 0.0 {
         return Err(CraneInputException(
             "The lift weight cannot be negative.".to_string(),
@@ -445,7 +459,7 @@ pub fn solve_crane(inputs: &CraneInputs, gross: f64) -> Result<CraneResult, Cran
     };
     let mut colour = COLOUR_NEUTRAL.to_string();
     if let Some(usage) = usage {
-        let state = calc::crane_usage_band(usage);
+        let state = calc::crane_usage_band(usage, safety.usage_limit());
         band = Some(state);
         status = format!(
             "{} \u{2014} {}% of chart capacity at working radius",
@@ -463,6 +477,9 @@ pub fn solve_crane(inputs: &CraneInputs, gross: f64) -> Result<CraneResult, Cran
     }
 
     Ok(CraneResult {
+        safety,
+        usage_limit_percent: safety.usage_percent(),
+        usage_label: safety.usage_label(),
         crane_name: inputs.name.clone(),
         crane_capacity_t: inputs.capacity_t,
         crane_capacity_kg: capacity_kg,
@@ -626,9 +643,6 @@ pub fn manual_boom(radius: f64, rows: &[ChartRow]) -> Option<f64> {
         None
     }
 }
-
-/// The crane design load margin, exposed for the report.
-pub const DESIGN_LOAD_MARGIN: f64 = CRANE_LOAD_MARGIN;
 
 #[cfg(test)]
 mod tests {

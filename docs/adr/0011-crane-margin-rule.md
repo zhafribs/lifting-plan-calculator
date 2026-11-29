@@ -6,6 +6,10 @@
 - **Applies to:** `calc.rs`, `crane.rs`, `model.rs`, `excel.rs`, `report*.rs`, the
   crane and tandem screens, the printable plan
 
+> **Amended by ADR-0012 (2026-11-29):** the 1.25 margin is now the default of a
+> per-plan choice (1.25, 1.15 or `gross / 0.75`), not the only rule. The
+> arithmetic and bands recorded here still describe the default.
+
 ## Context
 
 The app carried the source's rule: the chart capacity must be at least

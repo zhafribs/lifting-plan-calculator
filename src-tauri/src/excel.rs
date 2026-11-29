@@ -16,7 +16,7 @@
 //!    boom**. The jib charts are written for the full boom, so the main boom
 //!    stays at its longest length once a workbook is loaded.
 //!  * **Which working radius an imported chart settles on** — the farthest
-//!    charted radius whose capacity still meets `gross x 1.25`.
+//!    charted radius whose capacity still meets the plan's safety factor.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -26,7 +26,7 @@ use std::path::Path;
 use calamine::{open_workbook_from_rs, DataRef, Reader, Xlsx};
 use serde::{Deserialize, Serialize};
 
-use crate::calc::{self, CalcException};
+use crate::calc::{self, CalcException, SafetyRule};
 use crate::crane::{ChartRow, CraneInputs, JibOption};
 use crate::figures::fmt;
 
@@ -1056,13 +1056,18 @@ pub fn chart_points(
 
 /// The working radius the desktop would settle on for this lift, or None.
 ///
-/// The lift needs `gross x 1.25` of rated capacity, and the radius picked is
-/// the **farthest** one whose capacity still meets it.
-pub fn suggest_radius(chart: &LoadChartData, gross: f64, boom: Option<f64>) -> Option<f64> {
+/// The lift needs the `safety` rule's required capacity, and the radius picked
+/// is the **farthest** one whose capacity still meets it.
+pub fn suggest_radius(
+    chart: &LoadChartData,
+    gross: f64,
+    boom: Option<f64>,
+    safety: SafetyRule,
+) -> Option<f64> {
     if gross <= 0.0 {
         return None;
     }
-    let required = calc::required_chart_capacity(gross, calc::CRANE_LOAD_MARGIN).ok()?;
+    let required = safety.required(gross).ok()?;
     let items: Vec<(Option<f64>, Option<f64>)> = if chart.matrix {
         let index = selected_boom_index(chart, boom);
         chart
@@ -1184,6 +1189,7 @@ pub fn imported_inputs(
     chart: &LoadChartData,
     name: &str,
     gross: f64,
+    safety: SafetyRule,
 ) -> CraneInputs {
     let booms = available_booms(chart);
     // The workbook's longest main boom, per the operator's rule: the jib
@@ -1193,7 +1199,7 @@ pub fn imported_inputs(
         .iter()
         .copied()
         .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    let imported = applied(inputs, chart, name, boom, gross);
+    let imported = applied(inputs, chart, name, boom, gross, safety);
     // The workbook's own title line names the crane and its rating; a workbook
     // that carries neither leaves what the operator typed alone.
     CraneInputs {
@@ -1209,8 +1215,9 @@ pub fn boom_changed(
     chart: &LoadChartData,
     boom: f64,
     gross: f64,
+    safety: SafetyRule,
 ) -> CraneInputs {
-    applied(inputs, chart, &inputs.chart_name, Some(boom), gross)
+    applied(inputs, chart, &inputs.chart_name, Some(boom), gross, safety)
 }
 
 fn applied(
@@ -1219,8 +1226,9 @@ fn applied(
     name: &str,
     boom: Option<f64>,
     gross: f64,
+    safety: SafetyRule,
 ) -> CraneInputs {
-    let suggested = suggest_radius(chart, gross, boom);
+    let suggested = suggest_radius(chart, gross, boom, safety);
     // A declined suggestion leaves the radius where it was. On a fresh import
     // with nothing that carries the lift there is no radius to keep, so the
     // chart's shortest one is used: the check then reports the overload at the
@@ -1372,14 +1380,18 @@ pub fn jib_points(
 
 /// The boom angle an operator would settle on for this lift, or None.
 ///
-/// The jib counterpart of [`suggest_radius`]: the lift needs `gross x 1.25` of
-/// rated capacity, and the angle picked is the **farthest reach** whose
-/// capacity still meets it — the smallest charted angle.
-pub fn suggest_jib_angle(points: &[(f64, f64)], gross: f64) -> Option<f64> {
+/// The jib counterpart of [`suggest_radius`]: the lift needs the `safety`
+/// rule's required capacity, and the angle picked is the **farthest reach**
+/// whose capacity still meets it — the smallest charted angle.
+pub fn suggest_jib_angle(
+    points: &[(f64, f64)],
+    gross: f64,
+    safety: SafetyRule,
+) -> Option<f64> {
     if gross <= 0.0 {
         return None;
     }
-    let required = calc::required_chart_capacity(gross, calc::CRANE_LOAD_MARGIN).ok()?;
+    let required = safety.required(gross).ok()?;
     let mut feasible: Vec<f64> = points
         .iter()
         .filter(|(_, capacity)| *capacity >= required)
@@ -1392,8 +1404,8 @@ pub fn suggest_jib_angle(points: &[(f64, f64)], gross: f64) -> Option<f64> {
 /// The inputs after the operator changes the jib configuration or selection.
 ///
 /// With a jib the boom angle is re-suggested for the new table — the farthest
-/// reach that still meets the 25% margin — the same way the working radius is
-/// suggested for the main boom. With no lift to check against it stays unset
+/// reach that still meets the plan's safety factor — the same way the working
+/// radius is suggested for the main boom. With no lift to check against it stays unset
 /// and the graph's geometry supplies it. Switching **back** to the main boom
 /// restores that radius basis through [`applied`]: the jib's reach and angle
 /// belonged to the jib's table and are cleared with it.
@@ -1404,6 +1416,7 @@ pub fn jib_changed(
     length: Option<f64>,
     offset: Option<f64>,
     gross: f64,
+    safety: SafetyRule,
 ) -> CraneInputs {
     let config = match config {
         "boom_jib" | "boom_ext_jib" => config.to_string(),
@@ -1414,10 +1427,10 @@ pub fn jib_changed(
     // the jib's input, not the main boom's, so leaving the jib's radius in
     // place would check the main boom at a reach no chart row supports.
     if config == "boom" {
-        return applied(inputs, chart, &inputs.chart_name, inputs.chart_boom, gross);
+        return applied(inputs, chart, &inputs.chart_name, inputs.chart_boom, gross, safety);
     }
     let points = jib_points(chart, length, offset);
-    let suggested = suggest_jib_angle(&points, gross);
+    let suggested = suggest_jib_angle(&points, gross, safety);
     let mut rows = inputs.rows.clone();
     if let Some(row) = rows.first_mut() {
         row.angle = suggested.unwrap_or(0.0);
@@ -1664,7 +1677,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
         assert_eq!(chart.crane_name.as_deref(), Some("Tadano TL200M"));
         assert_eq!(chart.crane_capacity_t, Some(20.0));
 
-        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0);
+        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0, SafetyRule::default());
         assert_eq!(imported.name, "Tadano TL200M");
         assert!((imported.capacity_t - 20.0).abs() < 1e-9);
     }
@@ -1678,7 +1691,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
             capacity_t: 40.0,
             ..CraneInputs::default()
         };
-        let imported = imported_inputs(&typed, &chart, "Chart.xlsx", 2000.0);
+        let imported = imported_inputs(&typed, &chart, "Chart.xlsx", 2000.0, SafetyRule::default());
         assert_eq!(imported.name, "Typed on the tab");
         assert!((imported.capacity_t - 40.0).abs() < 1e-9);
     }
@@ -1816,21 +1829,41 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
     #[test]
     fn the_suggested_radius_is_the_farthest_that_still_carries_the_lift() {
         let chart = matrix_chart();
-        assert!((suggest_radius(&chart, 2000.0, None).unwrap() - 10.0).abs() < 1e-9);
-        assert!((suggest_radius(&chart, 2000.0, Some(27.5)).unwrap() - 10.0).abs() < 1e-9);
-        assert!((suggest_radius(&chart, 2000.0, Some(9.8)).unwrap() - 16.0).abs() < 1e-9);
+        assert!((suggest_radius(&chart, 2000.0, None, SafetyRule::default()).unwrap() - 10.0).abs() < 1e-9);
+        assert!((suggest_radius(&chart, 2000.0, Some(27.5), SafetyRule::default()).unwrap() - 10.0).abs() < 1e-9);
+        assert!((suggest_radius(&chart, 2000.0, Some(9.8), SafetyRule::default()).unwrap() - 16.0).abs() < 1e-9);
     }
 
     #[test]
     fn a_declined_suggestion_is_null_rather_than_zero() {
         let chart = matrix_chart();
-        assert_eq!(suggest_radius(&chart, 0.0, None), None);
-        assert_eq!(suggest_radius(&chart, 50000.0, None), None);
+        assert_eq!(suggest_radius(&chart, 0.0, None, SafetyRule::default()), None);
+        assert_eq!(suggest_radius(&chart, 50000.0, None, SafetyRule::default()), None);
+    }
+
+    #[test]
+    fn the_suggested_radius_follows_the_safety_factor() {
+        let chart = matrix_chart();
+        // 2,100 kg: the 1.25 rule and the 75% rule need more than the 2,500 kg
+        // at 10 m, so they settle at 5 m; the 1.15 rule needs 2,415 kg and can
+        // still use 10 m.
+        assert_eq!(
+            suggest_radius(&chart, 2100.0, None, SafetyRule::Telescopic),
+            Some(5.0)
+        );
+        assert_eq!(
+            suggest_radius(&chart, 2100.0, None, SafetyRule::Lattice),
+            Some(10.0)
+        );
+        assert_eq!(
+            suggest_radius(&chart, 2100.0, None, SafetyRule::Chart75),
+            Some(5.0)
+        );
     }
 
     #[test]
     fn the_offered_radius_for_a_column_workbook_comes_from_its_own_rows() {
-        assert!((suggest_radius(&column_chart(), 2000.0, None).unwrap() - 15.0).abs() < 1e-9);
+        assert!((suggest_radius(&column_chart(), 2000.0, None, SafetyRule::default()).unwrap() - 15.0).abs() < 1e-9);
     }
 
     #[test]
@@ -1871,7 +1904,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
             working_radius: 8.0,
             ..CraneInputs::default()
         };
-        let imported = imported_inputs(&inputs, &chart, "Chart.xlsx", 2000.0);
+        let imported = imported_inputs(&inputs, &chart, "Chart.xlsx", 2000.0, SafetyRule::default());
         assert_eq!(imported.chart_source, "excel");
         assert!((imported.chart_boom.unwrap() - 31.0).abs() < 1e-9);
         assert_eq!(imported.chart_radii, vec![3.0, 5.0, 10.0, 16.0]);
@@ -1888,8 +1921,8 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
     #[test]
     fn switching_boom_re_asks_the_radius_and_the_figures() {
         let chart = matrix_chart();
-        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0);
-        let switched = boom_changed(&imported, &chart, 27.5, 2000.0);
+        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0, SafetyRule::default());
+        let switched = boom_changed(&imported, &chart, 27.5, 2000.0, SafetyRule::default());
         assert!((switched.chart_boom.unwrap() - 27.5).abs() < 1e-9);
         assert!((switched.working_radius - 10.0).abs() < 1e-9);
         assert_eq!(
@@ -1915,7 +1948,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
             ..CraneInputs::default()
         };
 
-        let switched = boom_changed(&previous, &chart, 13.3, 2000.0);
+        let switched = boom_changed(&previous, &chart, 13.3, 2000.0, SafetyRule::default());
         assert!(switched.chart_points.is_empty());
         assert_eq!(switched.rows, vec![ChartRow::default()]);
         assert!((switched.working_radius - previous.working_radius).abs() < 1e-9);
@@ -1958,7 +1991,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
     fn importing_a_chart_that_cannot_carry_the_lift_starts_at_its_shortest_radius() {
         let bytes = include_bytes!("../../docs/examples/TL-200M-Load-Chart Full.xlsx");
         let chart = read_chart(bytes).unwrap();
-        let imported = imported_inputs(&CraneInputs::default(), &chart, "TL-200M", 20350.0);
+        let imported = imported_inputs(&CraneInputs::default(), &chart, "TL-200M", 20350.0, SafetyRule::default());
         // Nothing at the 31 m boom carries 20 350 kg at the 25% margin, so the
         // import starts at the shortest charted radius and the check reports
         // the overload rather than leaving the tab blank.
@@ -1989,7 +2022,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
     #[test]
     fn typing_in_the_entry_drops_the_workbook_entirely() {
         let chart = matrix_chart();
-        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0);
+        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0, SafetyRule::default());
         let typed = forget_chart(&imported);
         assert!(typed.chart_points.is_empty());
         assert_eq!(typed.chart_source, "");
@@ -2009,7 +2042,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
             }],
             ..CraneInputs::default()
         };
-        let imported = imported_inputs(&with_angle, &chart, "Chart.xlsx", 2000.0);
+        let imported = imported_inputs(&with_angle, &chart, "Chart.xlsx", 2000.0, SafetyRule::default());
         let changed = radius_changed(&imported, &chart, 3.0);
         assert!((changed.working_radius - 3.0).abs() < 1e-9);
         assert!((changed.rows[0].radius - 3.0).abs() < 1e-9);
@@ -2021,11 +2054,11 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
     #[test]
     fn a_radius_change_re_looks_up_the_capacity_rather_than_keeping_the_old_one() {
         let chart = matrix_chart();
-        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0);
+        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0, SafetyRule::default());
         assert!((radius_changed(&imported, &chart, 3.0).rows[0].capacity - 7000.0).abs() < 1e-9);
         assert!((radius_changed(&imported, &chart, 16.0).rows[0].capacity - 1500.0).abs() < 1e-9);
         assert!((radius_changed(&imported, &chart, 7.0).rows[0].capacity - 4300.0).abs() < 1e-9);
-        let at_short_boom = boom_changed(&imported, &chart, 27.5, 2000.0);
+        let at_short_boom = boom_changed(&imported, &chart, 27.5, 2000.0, SafetyRule::default());
         assert!(
             (radius_changed(&at_short_boom, &chart, 3.0).rows[0].capacity - 8500.0).abs() < 1e-9
         );
@@ -2034,7 +2067,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
     #[test]
     fn a_radius_with_no_chartable_capacity_leaves_the_entry_alone() {
         let chart = matrix_chart();
-        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0);
+        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0, SafetyRule::default());
         let unchanged = radius_changed(&imported, &chart, 0.0);
         assert!((unchanged.rows[0].radius - imported.rows[0].radius).abs() < 1e-9);
         assert!((unchanged.rows[0].capacity - imported.rows[0].capacity).abs() < 1e-9);
@@ -2172,7 +2205,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
         rows.push(vec![N(83.0), N(3.0), N(1.8), N(1.3), N(2.0), N(1.05), N(0.7)]);
         rows.push(vec![N(45.0), N(0.6), N(0.55), N(0.55), N(0.5), N(0.45), N(0.4)]);
         let chart = read_chart(&build_workbook("Chart", &rows)).unwrap();
-        let inputs = imported_inputs(&CraneInputs::default(), &chart, "TR350M-1.xlsx", 2000.0);
+        let inputs = imported_inputs(&CraneInputs::default(), &chart, "TR350M-1.xlsx", 2000.0, SafetyRule::default());
         // The longest boom (31) wins, not the last workbook entry (9.8).
         assert_eq!(inputs.chart_boom, Some(31.0));
         assert_eq!(inputs.chart_position, Some((-1.7, 2.8)));
@@ -2187,7 +2220,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
         let chart = matrix_chart();
         let inputs = CraneInputs {
             boom_angle_deg: Some(55.0),
-            ..imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0)
+            ..imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 2000.0, SafetyRule::default())
         };
         let updated = radius_changed(&inputs, &chart, 10.0);
         assert_eq!(updated.boom_angle_deg, None);
@@ -2199,9 +2232,9 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
         let chart = read_chart(&build_workbook("Chart", &new_format_rows())).unwrap();
         let inputs = CraneInputs {
             boom_angle_deg: Some(70.0),
-            ..imported_inputs(&CraneInputs::default(), &chart, "TR350M-1.xlsx", 2000.0)
+            ..imported_inputs(&CraneInputs::default(), &chart, "TR350M-1.xlsx", 2000.0, SafetyRule::default())
         };
-        let selected = jib_changed(&inputs, &chart, "boom_jib", Some(7.2), Some(25.0), 0.0);
+        let selected = jib_changed(&inputs, &chart, "boom_jib", Some(7.2), Some(25.0), 0.0, SafetyRule::default());
         assert_eq!(selected.jib_config, "boom_jib");
         assert_eq!(selected.jib_length, Some(7.2));
         assert_eq!(selected.jib_offset, Some(25.0));
@@ -2209,7 +2242,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
         // No lift to meet: nothing is suggested.
         assert_eq!(selected.boom_angle_deg, None);
 
-        let back = jib_changed(&selected, &chart, "boom", None, None, 0.0);
+        let back = jib_changed(&selected, &chart, "boom", None, None, 0.0, SafetyRule::default());
         assert_eq!(back.jib_config, "boom");
         assert!(back.chart_jib_points.is_empty());
         assert_eq!(back.jib_length, None);
@@ -2218,14 +2251,14 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
     #[test]
     fn returning_to_the_main_boom_restores_the_radius_basis() {
         let chart = read_chart(&build_workbook("Chart", &new_format_rows())).unwrap();
-        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 500.0);
+        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 500.0, SafetyRule::default());
         // The import's own rule: the farthest charted radius within the 25% margin.
         assert_eq!(imported.working_radius, 16.0);
         // A jib selection moves the crane tab onto the jib's angle basis: the
         // working radius follows the assembly, and the row mirrors the jib's
         // capacity at the suggested angle.
         let mut selected =
-            jib_changed(&imported, &chart, "boom_jib", Some(7.2), Some(25.0), 500.0);
+            jib_changed(&imported, &chart, "boom_jib", Some(7.2), Some(25.0), 500.0, SafetyRule::default());
         assert_eq!(selected.boom_angle_deg, Some(83.0));
         selected.working_radius = 24.0;
         selected.rows[0].radius = 24.0;
@@ -2234,7 +2267,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
         // Switching back to the main boom must not keep the jib's radius or
         // its angle: the main boom is read by working radius, and the import's
         // rule applies again.
-        let back = jib_changed(&selected, &chart, "boom", None, None, 500.0);
+        let back = jib_changed(&selected, &chart, "boom", None, None, 500.0, SafetyRule::default());
         assert_eq!(back.jib_config, "boom");
         assert_eq!(back.jib_length, None);
         assert_eq!(back.jib_offset, None);
@@ -2248,15 +2281,36 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
     #[test]
     fn returning_to_the_main_boom_without_a_lift_keeps_a_sane_radius() {
         let chart = read_chart(&build_workbook("Chart", &new_format_rows())).unwrap();
-        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 0.0);
-        let mut selected = jib_changed(&imported, &chart, "boom_jib", Some(7.2), Some(25.0), 0.0);
+        let imported = imported_inputs(&CraneInputs::default(), &chart, "Chart.xlsx", 0.0, SafetyRule::default());
+        let mut selected = jib_changed(&imported, &chart, "boom_jib", Some(7.2), Some(25.0), 0.0, SafetyRule::default());
         // The solver put the hook where the jib angle reaches.
         selected.working_radius = 24.0;
         // No lift to meet: the suggestion declines and the radius the hook is
         // already at is kept, exactly as the import's own rule does.
-        let back = jib_changed(&selected, &chart, "boom", None, None, 0.0);
+        let back = jib_changed(&selected, &chart, "boom", None, None, 0.0, SafetyRule::default());
         assert_eq!(back.boom_angle_deg, None);
         assert_eq!(back.working_radius, 24.0);
+    }
+
+    #[test]
+    fn the_suggested_jib_angle_follows_the_safety_factor() {
+        let points = vec![
+            (45.0, 400.0),
+            (50.0, 600.0),
+            (55.0, 800.0),
+            (60.0, 1000.0),
+            (65.0, 1500.0),
+        ];
+        // 800 kg: 1.15 needs 920 kg and can use 60 deg (1,000 kg); 75% of the
+        // chart needs 1,066.67 kg, so only 65 deg (1,500 kg) carries it.
+        assert_eq!(
+            suggest_jib_angle(&points, 800.0, SafetyRule::Lattice),
+            Some(60.0)
+        );
+        assert_eq!(
+            suggest_jib_angle(&points, 800.0, SafetyRule::Chart75),
+            Some(65.0)
+        );
     }
 
     #[test]
@@ -2270,12 +2324,12 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
         ];
         // Gross 1000 kg needs 1333.33 kg; the farthest reach that carries it
         // is the smallest charted angle meeting the requirement.
-        assert_eq!(suggest_jib_angle(&points, 1000.0), Some(65.0));
+        assert_eq!(suggest_jib_angle(&points, 1000.0, SafetyRule::default()), Some(65.0));
         // Gross 400 kg needs 533.33 kg: 50 deg.
-        assert_eq!(suggest_jib_angle(&points, 400.0), Some(50.0));
+        assert_eq!(suggest_jib_angle(&points, 400.0, SafetyRule::default()), Some(50.0));
         // Nothing carries the largest lift; no lift, no suggestion.
-        assert_eq!(suggest_jib_angle(&points, 100000.0), None);
-        assert_eq!(suggest_jib_angle(&points, 0.0), None);
+        assert_eq!(suggest_jib_angle(&points, 100000.0, SafetyRule::default()), None);
+        assert_eq!(suggest_jib_angle(&points, 0.0, SafetyRule::default()), None);
     }
 
     #[test]
@@ -2285,7 +2339,7 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
         // carries 1800 kg at 83 deg and 550 kg at 45 deg, so 83 deg is the
         // only charted angle that passes.
         let selected =
-            jib_changed(&CraneInputs::default(), &chart, "boom_jib", Some(7.2), Some(25.0), 500.0);
+            jib_changed(&CraneInputs::default(), &chart, "boom_jib", Some(7.2), Some(25.0), 500.0, SafetyRule::default());
         assert_eq!(selected.boom_angle_deg, Some(83.0));
     }
 

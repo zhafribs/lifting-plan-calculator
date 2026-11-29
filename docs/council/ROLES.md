@@ -138,8 +138,9 @@ warning, or the way any of them is presented — on screen, in the printed plan,
 or in prose that describes them.
 
 **Skills:** rigging and crane-lift practice, load charts and ratings, sling
-geometry, the 25% margin rule, human factors of safety-critical display, standards
-literacy (a calculation aid is not a certification).
+geometry, the safety-factor rules and their bands, human factors of
+safety-critical display, and standards literacy (a calculation aid is not a
+certification).
 
 **Summoned for:** any change to `calc.rs`, `crane.rs`, `excel.rs`, `sling.rs`,
 `model.rs`, `nonuniform.rs`, the report builders, or to any words that state or

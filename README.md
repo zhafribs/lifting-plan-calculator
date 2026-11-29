@@ -110,11 +110,19 @@ with the same key.
 | **Summary** | The printable plan, with formulas, ready to save or print. |
 | **Graph** | A working-range diagram drawn to scale. |
 
-### The 25% margin rule
+### The safety factor
 
-The required chart capacity is the load at the hook multiplied by 1.25 — a 25%
-margin. At or below 80% of the charted capacity the plan reads **WITHIN LIMIT**, above
-80% and up to 100% **CAUTION**, and over 100% **WARNING**.
+The crane is checked under one of three rules, chosen per plan on Overall Weight:
+
+| Rule | Required chart capacity | At or below |
+| --- | --- | --- |
+| Telescopic boom — 1.25 (default) | gross × 1.25 | 80% |
+| Lattice boom — 1.15 | gross × 1.15 | 86.95% |
+| 75% of load chart | gross ÷ 0.75 | 75% |
+
+At or below the rule's allowable usage the plan reads **WITHIN LIMIT**, above it
+and up to 100% **CAUTION**, and over 100% **WARNING**. The printed plan names the
+factor beside the required capacity and inside the working.
 
 The chart is the only rating checked. The crane's rated capacity is printed for
 the record, not used as a second test. A working radius outside the chart's
@@ -155,7 +163,7 @@ The Windows build uses the Windows 11 look:
 At the minimum window size the labels fold away and the icons keep their
 tooltips and shortcuts.
 
-The Windows layout previews are being refreshed for the 25% margin rule. They
+The Windows layout previews are being refreshed for the safety-factor card. They
 are captured on Linux with `cargo run -- --platform-preview=windows`; the
 Windows build adds Mica behind the native title bar.
 

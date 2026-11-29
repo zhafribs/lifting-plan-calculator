@@ -282,18 +282,21 @@ export function createTandemScreen(ctx) {
             ["Crane rated capacity", craneRated ? fmt(craneRated, 1, "kg") : "Not entered"],
             ["Crane usage", usage === null ? "—" : fmt(usage, 2, "%"), usage === null ? "" : bandClass(usageState)],
           ]),
-          usage === null ? el("div", {}) : meter(usage, bandClass(usageState)),
+          usage === null
+            ? el("div", {})
+            : meter(usage, bandClass(usageState), r.usage_limit_percent, r.usage_label),
         ),
       ),
     );
 
     const risk = r.crane_risk_flag;
+    const windowText = r.usage_label ?? "80%";
     craneFooter.textContent =
       risk === null
-        ? "Enter both crane rated capacities to check each crane against the 80% window."
+        ? `Enter both crane rated capacities to check each crane against the ${windowText} window.`
         : risk
-          ? "CHECK — at least one crane is booked outside the 80% window. That is a judgement about the crane, not the slings."
-          : "Both cranes are inside the 80% window.";
+          ? `CHECK — at least one crane is booked outside the ${windowText} window. That is a judgement about the crane, not the slings.`
+          : `Both cranes are inside the ${windowText} window.`;
     craneFooter.className = risk === true ? "error-text" : "faint small";
   }
 

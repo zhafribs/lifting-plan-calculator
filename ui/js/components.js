@@ -337,7 +337,7 @@ export function statusBadge(band, text, sub) {
   );
 }
 
-export function meter(percent, band) {
+export function meter(percent, band, allowable = 80, allowableLabel = "80%") {
   const width = Math.max(0, Math.min(100, percent ?? 0));
   return el(
     "div",
@@ -350,7 +350,16 @@ export function meter(percent, band) {
     el(
       "div",
       { class: "meter-marks" },
-      el("span", { class: "mark-allowable", text: "80% allowable" }),
+      el("span", {
+        class: "mark-allowable",
+        style: {
+          left: `${allowable}%`,
+          // Near the right edge the label would overhang the card if it were
+          // centred on the tick, so it ends at the tick instead.
+          transform: allowable > 85 ? "translateX(-100%)" : "translateX(-50%)",
+        },
+        text: `${allowableLabel} allowable`,
+      }),
       el("span", { class: "mark100", text: "100%" }),
     ),
   );

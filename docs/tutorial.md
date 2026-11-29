@@ -4,7 +4,7 @@ Welcome to the Lifting Plan Calculator. This guide walks through every tab in th
 
 Think of it as the walkthrough I would give you at a demo table: no jargon, just the fields to fill and the checks that matter. You can read it from start to finish, or jump to the tab you need.
 
-**Prefer to watch?** The [52-second walkthrough](video/tutorial.mp4) follows a 4,000 kg round load on a 2-Leg Round Choke from Overall Weight through to a saved PDF. It predates the Outrigger Pad Size tab, which is covered in section 3 below. The worked example uses 20,350 kg, which needs at least 25,437.50 kg of charted capacity. The video predates the 25% margin rule and shows the earlier figures.
+**Prefer to watch?** The [52-second walkthrough](video/tutorial.mp4) follows a 4,000 kg round load on a 2-Leg Round Choke from Overall Weight through to a saved PDF. It predates the Outrigger Pad Size tab, which is covered in section 3 below. The worked example uses 20,350 kg, which needs at least 25,437.50 kg of charted capacity. The video predates both the 25% margin rule and the safety-factor choice and shows the earlier figures.
 
 ## Contents
 
@@ -25,7 +25,7 @@ Think of it as the walkthrough I would give you at a demo table: no jargon, just
 - The lift tabs work in **kilograms and metres**. The Outrigger Pad Size tab uses **kN and kPa**; one tonne is about 9.81 kN.
 - Have the crane's own load chart ready. The app imports `.xlsx` workbooks and also accepts a single chart point typed by hand.
 - For the outrigger pad, have the ground information ready. The tab uses the BS 8004 Table 1 presumed bearing values; the same table is in `docs/examples/Presumed Allowable Bearing Values (BS 8004 Table 1).xlsx`, with the thickness guidance on its **Thickness** sheet.
-- The **25% margin rule** is the safety band used throughout: the required chart capacity is the gross load at the hook multiplied by 1.25. A 20,350 kg lift therefore needs at least **25,437.50 kg** of charted capacity.
+- The **safety factor** is chosen per plan in Overall Weight: telescopic 1.25 (the default), lattice 1.15, or 75% of the load chart. The required chart capacity is the gross load at the hook times 1.25, times 1.15, or divided by 0.75 respectively. Under the default, a 20,350 kg lift needs at least **25,437.50 kg** of charted capacity.
 - No plan is stored between launches unless you save one. **Save plan** on the Summary screen writes the inputs and the report settings; **Save as PDF** writes the plan you print.
 - This is a calculation aid. Check every input and every chart against the source before the lift, and have the finished plan approved by the competent person on site.
 
@@ -33,7 +33,7 @@ Think of it as the walkthrough I would give you at a demo table: no jargon, just
 
 1. Add the load and the lifting tackle in **Overall Weight**.
 2. Open the crane's Excel chart in **Crane**, or type a manual chart point.
-3. Check the capacity band. Green is within 80%, amber is between 80% and 100%, red is over 100%.
+3. Check the capacity band. Green is within the rule's allowable usage (80% by default), amber is between it and 100%, red is over 100%.
 4. Size the outrigger pad in **Outrigger Pad Size**.
 5. Choose the sling arrangement in **Uniform Load**, **Nonuniform Load** or **Tandem**.
 6. Review the **Summary** and save or print the plan.
@@ -47,6 +47,10 @@ The Windows build uses the Windows 11 Fluent shell: a native title bar over Mica
 ## 1. Overall Weight
 
 The Overall Weight tab is where every lift starts. It adds the load lines and the rigging into one gross load at the hook.
+
+### Choose the safety factor
+
+The first card chooses the rule the crane is checked under. **Telescopic boom — 1.25** is the default; **Lattice boom — 1.15** uses the lower dynamic allowance; **75% of load chart** caps the crane at 75% of the charted capacity. The required capacity and the crane's allowable usage both follow the choice, and the printed plan names the factor beside the required capacity. Check the project's own specification before changing it.
 
 ### Add a load item
 
@@ -75,7 +79,7 @@ The card on the right shows:
 - **Total load weight**: the sum of the load lines.
 - **Lifting tackle weight**: the sum of the rigging.
 - **Overall weight**: the gross load at the hook. This is the figure the Crane tab checks.
-- **Min. crane rating (125% of gross)**: the charted capacity the crane must have at the working radius. It is the overall weight multiplied by 1.25.
+- **Min. crane rating**: the charted capacity the crane must have at the working radius. It is the overall weight multiplied by the safety factor.
 
 When the figures look right, click **Check the crane**.
 
@@ -87,7 +91,7 @@ The Crane tab does two things: it records which crane is on the job, and it chec
 
 ### Crane identity
 
-Enter the **Crane name** and the **Crane rated capacity**. The rated capacity is printed on the plan for the record. The charted capacity at the working radius is the figure used for the 25% margin check.
+Enter the **Crane name** and the **Crane rated capacity**. The rated capacity is printed on the plan for the record. The charted capacity at the working radius is the figure used for the safety check.
 
 ### Open an Excel load chart
 
@@ -109,7 +113,7 @@ Things worth knowing about the import:
 - A matrix chart is read from the longest main boom by default. You can choose another boom length from the **Boom length** list after the import.
 - The **Working radius** list shows the charted radii at the selected boom.
 - If the workbook carries a jib sheet, a **Jib configuration** card appears. Choose the main boom, boom with jib, or boom with extended jib, then set the boom angle and jib offset angle.
-- The app suggests the farthest radius that still meets the 25% margin. Enter the lift weight first, or the suggestion cannot be calculated.
+- The app suggests the farthest radius that still meets the required capacity for the chosen safety factor. Enter the lift weight first, or the suggestion cannot be calculated.
 
 The workbook table starts collapsed after an import, so the chart controls stay in view. Click **▸ Workbook table** to open it, and **▾ Workbook table** to fold it away. It is a quick way to confirm the import picked up the right columns.
 
@@ -128,8 +132,8 @@ Manual data is treated as the chart for this plan. It is not saved when the app 
 
 The badge and meter on the right show the result:
 
-- **WITHIN LIMIT** is green. Capacity usage is 80% or less.
-- **CAUTION** is amber. Capacity usage is above 80% and up to 100%.
+- **WITHIN LIMIT** is green. Capacity usage is at or below the rule's allowable window (80% under the default 1.25).
+- **CAUTION** is amber. Capacity usage is above that window and up to 100%.
 - **WARNING** is red. Capacity usage is above 100%.
 
 The rows underneath show the crane, boom length, boom angle, working radius, chart capacity, gross load at the hook and capacity usage. The plot marks the working radius on the chart curve.
@@ -370,7 +374,7 @@ The app does not store plans between launches. Use **Save plan** in Summary to k
 
 1. Enter the load and all lifting tackle in Overall Weight.
 2. Import the crane's current load chart, or type the chart point from the company's data.
-3. Check the working radius and the 25% margin band.
+3. Check the working radius and the safety band.
 4. Size the outrigger pad and check the ground value.
 5. Choose the rigging arrangement and check the required WLL against the tags.
 6. Open Summary, fill in the plan details and include the sections you need.

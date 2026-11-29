@@ -967,6 +967,9 @@ export function createGraphScreen(ctx) {
         // With a workbook loaded the configuration belongs to the crane tab,
         // so the change writes through to the shared state. `change` (not
         // `click`) so keyboard selection of the radio group works too.
+        // Only the radio that became checked acts: some engines also fire
+        // `change` on the one that was cleared.
+        if (!radio.checked) return;
         if (workbookMode) store.chooseJib({ config });
         apply({ config });
       },

@@ -28,7 +28,10 @@ at 75%", because the operator reads it against the chart; nothing is compared
 against the crane's plate.
 
 > **Amended by ADR-0011 (2026-11-29):** the design load is now `gross × 1.25`
-> and the label is "Required capacity at 125% of gross". The chart remains the
+> and the label is "Required capacity at 125% of gross". **Further amended by
+> ADR-0012 (2026-11-29):** the factor is a per-plan choice (1.25, 1.15 or
+> divided by 0.75) and the label is "Required capacity", with the factor printed
+> beside it. The chart remains the
 > only check.
 
 ## Consequences

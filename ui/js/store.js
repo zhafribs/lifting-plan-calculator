@@ -146,6 +146,8 @@ export function defaultState() {
     sling: defaultSling(),
     nonuniform: defaultNonuniform("asym_2leg_shortening"),
     tandem: defaultNonuniform("tandem_aligned_pivot"),
+    // The crane capacity rule: telescopic 1.25 until the operator picks.
+    safety: "telescopic_1_25",
     // Presentation only; the engine ignores it.
     chart_table: null,
   };
@@ -253,7 +255,9 @@ export function createStore({ onError } = {}) {
 
   async function chartAction(action) {
     try {
-      const result = await api.chartUpdate(state.crane, action);
+      // The radius and jib suggestions depend on the rule's required capacity,
+      // so the action carries the plan's own rule.
+      const result = await api.chartUpdate(state.crane, { ...action, safety: state.safety });
       update((draft) => {
         draft.crane = result.crane;
         if (result.table) draft.chart_table = result.table;

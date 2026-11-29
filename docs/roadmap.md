@@ -42,6 +42,12 @@ punctuation goes missing.
   remains for when it is wanted; the audit in `docs/accessibility.md` is the
   evidence that stands today.
 
+## Landed in 2.19.0
+
+- **The safety factor is a per-plan choice.** Telescopic 1.25 (80%), lattice
+  1.15 (86.95%), or 75% of the load chart, chosen on Overall Weight and printed
+  with the plan (ADR-0012). The default stays the 2.18.0 rule.
+
 ## Landed in 2.18.0
 
 - **The crane capacity rule is a 25% margin.** Required = gross × 1.25, the

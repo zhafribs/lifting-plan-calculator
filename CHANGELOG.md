@@ -2,6 +2,28 @@
 
 Nothing yet.
 
+## [2.19.2] - 2026-11-30
+
+### Changed
+
+- **The working range diagram's labels are larger.** The Graph tab draws them
+  about 15% larger. The printed diagram's labels are about 45% larger than the
+  previous print capture — about 1.6× the on-screen label — so the axis ticks,
+  angles and dimensions read at page size. The plot and every value on it are
+  unchanged; only the type is bigger.
+- **“Plan details” hides only the reference and sign-off lines.** Unticking it
+  on Summary now hides Reference, Issued, Prepared by, Checked by and Approved
+  by from the plan details — and nothing else. The figures, the working range
+  diagram and the load and tackle lists stay on the plan. The reference still
+  prints in the page footer, which is a separate line.
+
+### Notes
+
+- No figure, verdict, limit or formula changed. With Plan details ticked the
+  report's pages and section order are unchanged; unticking it now prints the
+  head without the meta row, so a plan that sat just under a page break can
+  gain a page.
+
 ## [2.19.1] - 2026-11-30
 
 ### Changed

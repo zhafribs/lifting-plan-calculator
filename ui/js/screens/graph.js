@@ -138,9 +138,12 @@ export function createGraphScreen(ctx) {
 
   // --- drawing ---------------------------------------------------------------
 
-  // The report prints the diagram at page width. Its labels are sized for the
-  // screen; the capture enlarges them so they read at 159 mm across.
-  let labelScale = 1;
+  // The report prints the diagram beside the workings, about half the page
+  // width. Its labels are sized for the screen; the capture enlarges them so
+  // they read at that smaller size on paper.
+  const SCREEN_LABEL_SCALE = 1.15;
+  const PRINT_LABEL_SCALE = 1.8;
+  let labelScale = SCREEN_LABEL_SCALE;
 
   function setFont(g, weight, size) {
     g.font = `${weight} ${(size * labelScale).toFixed(2)}px${FONT}`;
@@ -149,7 +152,9 @@ export function createGraphScreen(ctx) {
   function pill(g, cx, cy, text, colour, size) {
     setFont(g, 700, size);
     const tw = g.measureText(text).width;
-    const th = size + 2;
+    // The box follows the scaled text, or a large print label would spill out
+    // of its pill.
+    const th = size * labelScale + 2;
     let x = cx - tw / 2 - 6;
     let y = cy - th / 2 - 3;
     const w = tw + 12;
@@ -1145,11 +1150,11 @@ export function createGraphScreen(ctx) {
       fitViewFor(width, height);
       showDims = true;
       // The print capture is three pixels per CSS pixel: the diagram prints
-      // about 159 mm wide, which is 1878 px at 300 dpi, so 2700 px stays sharp.
+      // about half the page width (around 85 mm), so this stays sharp at 300 dpi.
       // The live preview asks for 2x; it is never printed.
-      // The screen sizes are small at page width; 1.25 lifts them to the
-      // report's own label size (about 6 pt) without changing the on-screen view.
-      labelScale = 1.25;
+      // The screen sizes are small at page width; the print scale lifts them to
+      // a size that reads on paper without changing the on-screen view.
+      labelScale = PRINT_LABEL_SCALE;
       if (format === "svg") {
         try {
           // The PDF keeps the diagram as vectors: no canvas, no pixel pass and

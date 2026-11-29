@@ -677,6 +677,10 @@ fn metrics_table(crane: &CraneResult, gross: f64) -> String {
 /// The plan's head: title and model, the plan's own lines, then the figures
 /// and the verdict. Printed even when no crane section is selected — a plan is
 /// signed on paper, and a blank line is what gets a name written on it.
+///
+/// `details` is the report screen's "Plan details" tick: it hides only the
+/// reference, issued and sign-off lines, not the figures, the diagram or the
+/// line lists. Those belong to the plan whichever way the tick sits.
 fn plan_head(
     signoff: &PlanSignoff,
     issued_at: Option<&str>,
@@ -684,6 +688,7 @@ fn plan_head(
     crane: Option<&CraneResult>,
     diagram: Option<(&str, f64)>,
     lines: Option<String>,
+    details: bool,
 ) -> String {
     let entry = |value: &str| {
         if value.trim().is_empty() {
@@ -705,25 +710,27 @@ fn plan_head(
     out.push_str("</h1></div>");
 
     out.push_str("<section class=\"plan-head\">");
-    out.push_str("<div class=\"plan-details\">");
-    out.push_str(&heading(1, "Plan Details"));
-    out.push_str("<table class=\"plan-meta\"><colgroup><col class=\"ref\">\
-                  <col class=\"issued\"><col class=\"pb\"><col class=\"cb\">\
-                  <col class=\"ab\"></colgroup><tr>");
-    for (key, value) in [
-        ("Reference", entry(&signoff.reference)),
-        ("Issued", entry(issued_at.unwrap_or_default())),
-        ("Prepared by", entry(&signoff.prepared_by)),
-        ("Checked by", entry(&signoff.checked_by)),
-        ("Approved by", entry(&signoff.approved_by)),
-    ] {
-        out.push_str(&format!(
-            "<td><span class=\"k\">{}</span><span class=\"v\">{}</span></td>",
-            escape(key),
-            escape(&value)
-        ));
+    if details {
+        out.push_str("<div class=\"plan-details\">");
+        out.push_str(&heading(1, "Plan Details"));
+        out.push_str("<table class=\"plan-meta\"><colgroup><col class=\"ref\">\
+                      <col class=\"issued\"><col class=\"pb\"><col class=\"cb\">\
+                      <col class=\"ab\"></colgroup><tr>");
+        for (key, value) in [
+            ("Reference", entry(&signoff.reference)),
+            ("Issued", entry(issued_at.unwrap_or_default())),
+            ("Prepared by", entry(&signoff.prepared_by)),
+            ("Checked by", entry(&signoff.checked_by)),
+            ("Approved by", entry(&signoff.approved_by)),
+        ] {
+            out.push_str(&format!(
+                "<td><span class=\"k\">{}</span><span class=\"v\">{}</span></td>",
+                escape(key),
+                escape(&value)
+            ));
+        }
+        out.push_str("</tr></table></div>");
     }
-    out.push_str("</tr></table></div>");
 
     if let Some(result) = crane {
         out.push_str(&metrics_table(result, gross));
@@ -927,9 +934,10 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
         });
     let (reference, footer_center) =
         footer_texts(&reference, inputs.footer_center.as_deref());
-    // The report screen can hide the plan header and the line lists; every
-    // other caller keeps them, so their absence needs an explicit marker.
-    let plan_on = !include.iter().any(|section| section == "no-plan");
+    // The report screen's "Plan details" tick hides the reference and sign-off
+    // lines only. The plan head itself always prints: the figures, the diagram
+    // and the line lists are the plan, whichever way that tick sits.
+    let details_on = !include.iter().any(|section| section == "no-plan");
     let lines_on = !include.iter().any(|section| section == "no-lines");
     let mut parts: Vec<String> = vec![
         REPORT_CSS.to_string(),
@@ -940,8 +948,8 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
         ),
         "<div class=\"report\">".to_string(),
     ];
-    // The diagram belongs to the plan details box. When the plan header is
-    // hidden it still prints on its own, because its tick is independent.
+    // The diagram belongs to the plan head. The Plan details tick hides only
+    // the reference and sign-off row, so the diagram prints either way.
     let diagram = working_diagram.map(|source| {
         let scale = inputs.diagram_scale.unwrap_or(100.0).clamp(25.0, 100.0);
         (source, scale)
@@ -956,22 +964,19 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
         None
     };
     let lines_in_head = !breaks("lines");
-    if plan_on {
-        parts.push(plan_head(
-            &inputs.signoff,
-            inputs.issued_at.as_deref(),
-            gross,
-            crane_for_head,
-            diagram,
-            lines.as_ref().filter(|_| lines_in_head).cloned(),
-        ));
-    } else if let Some((source, scale)) = diagram {
-        parts.push(working_diagram_html(source, scale));
-    }
+    parts.push(plan_head(
+        &inputs.signoff,
+        inputs.issued_at.as_deref(),
+        gross,
+        crane_for_head,
+        diagram,
+        lines.as_ref().filter(|_| lines_in_head).cloned(),
+        details_on,
+    ));
     if let Some(lines) = &lines {
-        // Inside the plan box unless there is no plan box, or a page break
-        // needs the lists to start their own section.
-        if !plan_on || !lines_in_head {
+        // Inside the plan box unless a page break needs the lists to start
+        // their own section.
+        if !lines_in_head {
             parts.push(section_card(
                 &format!("<h2>LOAD ITEMS AND LIFTING TACKLE</h2>{lines}"),
                 breaks("lines"),
@@ -1046,19 +1051,12 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
         parts.push(with_break(section_card(&section, false), breaks("tandem")));
     }
 
-    if plan_on && gross <= 0.0 {
+    if gross <= 0.0 {
         parts.push(p(
             "<b>Setup note:</b> Add the load and complete the Overall Weight \
              tab before issuing this plan.",
             "border:2px solid #a33; padding:5pt 7pt; margin:5pt 0;",
         ));
-    }
-
-    if parts.len() == 3 {
-        // Every section is unticked: an empty body prints no pages at all, and
-        // the print backend then fails with "Invalid page range". One blank
-        // line keeps the single, empty page.
-        parts.push("&nbsp;".to_string());
     }
 
     parts.push("</div>".to_string());
@@ -1508,10 +1506,54 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_plan_still_prints_one_blank_page() {
-        let html = report(example_crane(), &["no-plan", "no-lines"]);
-        assert!(!html.contains("<h1>Lifting Plan"));
-        assert!(html.contains("&nbsp;"));
+    fn hiding_plan_details_keeps_the_figures_and_drops_the_signoff_lines() {
+        let html = report(example_crane(), &["crane", "no-plan"]);
+        assert!(html.contains("<h1>Lifting Plan"));
+        for gone in [
+            "PLAN DETAILS",
+            "Reference",
+            "Issued",
+            "Prepared by",
+            "Checked by",
+            "Approved by",
+        ] {
+            assert!(!html.contains(gone), "plan details still prints {gone}");
+        }
+        // The figures are the plan, not the sign-off block.
+        for kept in ["Gross load at hook", "Required capacity", "Crane rating"] {
+            assert!(html.contains(kept), "hiding plan details removed {kept}");
+        }
+        // The diagram, the line lists and the verdict are the plan too.
+        let inputs = ReportInputs {
+            totals: LiftTotals::of(
+                &[LoadItem {
+                    name: "Steel plate".to_string(),
+                    weight_kg: 500.0,
+                    ..LoadItem::default()
+                }],
+                &[] as &[TackleItem],
+            ),
+            crane: Some(example_crane()),
+            load_items: vec![LoadItem {
+                name: "Steel plate".to_string(),
+                weight_kg: 500.0,
+                ..LoadItem::default()
+            }],
+            working_diagram: Some("data:image/png;base64,AAAA".to_string()),
+            ..ReportInputs::default()
+        };
+        let full = build_report_html(&inputs, &["crane".to_string(), "no-plan".to_string()]);
+        for kept in [
+            "Working range diagram",
+            "Load items and lifting tackle",
+            "WITHIN LIMIT",
+        ] {
+            assert!(full.contains(kept), "hiding plan details removed {kept}");
+        }
+        // Every tick off still leaves a body: the title always prints, so the
+        // print backend is never handed an empty document.
+        let bare = report(example_crane(), &["no-plan", "no-lines"]);
+        assert!(bare.contains("<h1>Lifting Plan"));
     }
 
     #[test]

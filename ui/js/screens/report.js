@@ -64,7 +64,7 @@ export function createReportScreen(ctx) {
   const pageBreaks = new Set();
   const breakBoxes = {};
   const checkNodes = {
-    plan: ["Plan details", "The reference, sign-off and figures"],
+    plan: ["Plan details", "The reference, issued date and sign-off lines"],
     crane: ["Crane", "Capacity check against the load chart"],
     lines: ["Load Items and Lifting Tackle", "The lines that make up the lift"],
     outrigger: ["Outrigger Pad Size", "Bearing area from the BS 8004 ground table"],
@@ -832,8 +832,8 @@ export function createReportScreen(ctx) {
     const include = Object.entries(sections)
       .filter(([key, on]) => on && key !== "plan" && key !== "lines")
       .map(([key]) => key);
-    // The plan header and the line lists print unless the report screen
-    // explicitly hides them; the other tabs' Show report keeps them.
+    // The plan head always prints. The report screen's Plan details tick only
+    // drops the reference and sign-off row; `no-lines` drops the line lists.
     if (!sections.plan) include.push("no-plan");
     if (!sections.lines) include.push("no-lines");
     try {

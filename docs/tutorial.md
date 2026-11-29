@@ -273,7 +273,11 @@ Summary turns the inputs into a printable plan. Every figure is shown with the f
 
 Tick the sections you want:
 
+- **Plan details** — the reference, issued date and sign-off lines. Unticking
+  it removes them from the plan details; the figures, diagram and load lists
+  stay, and the reference still prints in the page footer.
 - **Crane**
+- **Load Items and Lifting Tackle**
 - **Working range diagram**
 - **Outrigger Pad Size**
 - **Uniform Load**

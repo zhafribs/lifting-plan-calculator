@@ -253,6 +253,61 @@ export function createStore({ onError } = {}) {
     }
   }
 
+  // The safety rule is checked under the chosen factor everywhere; the chart's
+  // own suggestion follows too, but only while the radius (or jib angle) is
+  // still that suggestion - a value the operator chose is left alone.
+  let safetyToken = 0;
+  async function setSafety(safety) {
+    const previous = state.safety;
+    if (safety === previous) {
+      // Back to the rule the form still shows: drop any change in flight so
+      // its response cannot land after this choice.
+      safetyToken += 1;
+      return;
+    }
+    const token = ++safetyToken;
+    const sentRadius = state.crane?.working_radius;
+    const sentAngle = state.crane?.boom_angle_deg;
+    const sentOffset = state.crane?.jib_offset;
+    if (state.crane?.chart_source === "excel") {
+      try {
+        const result = await api.chartUpdate(state.crane, {
+          action: "resafety",
+          safety,
+          previous,
+          gross: solved?.totals?.gross ?? 0,
+        });
+        if (token !== safetyToken) return;
+        update((draft) => {
+          // A radius or angle edited while the request was in flight is the
+          // operator's, not the suggestion's: leave it and apply only the rule.
+          // These four are exactly the fields the suggestion moves; a crane
+          // edit made while the request was out still wins.
+          if (
+            draft.crane &&
+            draft.crane.chart_source === "excel" &&
+            draft.crane.working_radius === sentRadius &&
+            draft.crane.boom_angle_deg === sentAngle &&
+            draft.crane.jib_offset === sentOffset
+          ) {
+            draft.crane.working_radius = result.crane.working_radius;
+            draft.crane.boom_angle_deg = result.crane.boom_angle_deg;
+            draft.crane.rows = result.crane.rows;
+            draft.crane.chart_jib_points = result.crane.chart_jib_points;
+          }
+          draft.safety = safety;
+        });
+        return;
+      } catch (error) {
+        if (token !== safetyToken) return;
+        if (onError) onError(error);
+      }
+    }
+    update((draft) => {
+      draft.safety = safety;
+    });
+  }
+
   async function chartAction(action) {
     try {
       // The radius and jib suggestions depend on the rule's required capacity,
@@ -342,6 +397,7 @@ export function createStore({ onError } = {}) {
     importChartFromFile,
     importChartPath,
     chartAction,
+    setSafety,
     chooseJib,
     setBoomAngle,
     manualChartEdit,

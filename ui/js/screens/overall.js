@@ -61,9 +61,7 @@ export function createOverallScreen(ctx) {
           radio.dataset.key = rule.key;
           radio.addEventListener("change", () => {
             if (!radio.checked) return;
-            store.update((s) => {
-              s.safety = rule.key;
-            });
+            store.setSafety(rule.key);
           });
           return el(
             "label",

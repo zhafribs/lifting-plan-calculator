@@ -279,6 +279,14 @@ pub enum ChartAction {
         safety: crate::calc::SafetyRule,
     },
     Radius { radius: f64 },
+    /// The safety rule changed: re-run the chart's suggestion under the new
+    /// rule, but only while the value is still the old rule's suggestion.
+    Resafety {
+        safety: crate::calc::SafetyRule,
+        previous: crate::calc::SafetyRule,
+        #[serde(default)]
+        gross: f64,
+    },
     Jib {
         config: String,
         length: Option<f64>,
@@ -341,6 +349,19 @@ pub fn chart_update(
             Ok(ChartUpdate {
                 crane: updated,
                 table: Some(table),
+            })
+        }
+        ChartAction::Resafety {
+            safety,
+            previous,
+            gross,
+        } => {
+            let guard = holder.chart.lock().expect("chart holder poisoned");
+            let chart = guard.as_ref().ok_or("No workbook is loaded.")?;
+            let updated = excel::resuggested(&crane, chart, gross, previous, safety);
+            Ok(ChartUpdate {
+                crane: updated,
+                table: None,
             })
         }
         ChartAction::Radius { radius } => {
@@ -1586,5 +1607,35 @@ mod pdf_export_tests {
             crate::report::footer_texts("  LP-2026-014  ", Some("Checked by A. Rigger"));
         assert_eq!(reference, "LP-2026-014");
         assert_eq!(center, "Checked by A. Rigger");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ChartAction;
+
+    #[test]
+    fn a_resafety_action_needs_both_rules_and_a_number() {
+        let ok: ChartAction = serde_json::from_str(
+            r#"{"action":"resafety","safety":"telescopic_1_25","previous":"chart_75","gross":0}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            ok,
+            ChartAction::Resafety {
+                gross: 0.0,
+                ..
+            }
+        ));
+        // No rule to compare against: refused rather than guessed.
+        assert!(serde_json::from_str::<ChartAction>(
+            r#"{"action":"resafety","safety":"chart_75"}"#
+        )
+        .is_err());
+        // Only the three named rules exist.
+        assert!(serde_json::from_str::<ChartAction>(
+            r#"{"action":"resafety","safety":"chart_75","previous":"nope"}"#
+        )
+        .is_err());
     }
 }

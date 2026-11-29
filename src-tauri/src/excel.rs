@@ -1446,6 +1446,64 @@ pub fn jib_changed(
     }
 }
 
+/// The inputs after the safety rule changed, with the suggestion re-run.
+///
+/// The radius (or, on a jib, the boom angle) is an input: the operator can
+/// move it, and a rule change must not quietly walk the crane somewhere else.
+/// So the suggestion is re-run only while the current value is still the
+/// previous rule's suggestion. Once the operator picks their own radius, a
+/// rule change re-bands the check and leaves the crane where they put it.
+pub fn resuggested(
+    inputs: &CraneInputs,
+    chart: &LoadChartData,
+    gross: f64,
+    previous: SafetyRule,
+    next: SafetyRule,
+) -> CraneInputs {
+    if inputs.chart_source != "excel" {
+        return inputs.clone();
+    }
+    if inputs.jib_active() {
+        let points = jib_points(chart, inputs.jib_length, inputs.jib_offset);
+        let old = suggest_jib_angle(&points, gross, previous);
+        let new = suggest_jib_angle(&points, gross, next);
+        let untouched = is_suggestion(inputs.boom_angle_deg, old);
+        if untouched {
+            if let (Some(old), Some(new)) = (old, new) {
+                if (old - new).abs() >= 1e-9 {
+                    return jib_changed(
+                        inputs,
+                        chart,
+                        &inputs.jib_config,
+                        inputs.jib_length,
+                        inputs.jib_offset,
+                        gross,
+                        next,
+                    );
+                }
+            }
+        }
+        return inputs.clone();
+    }
+    let old = suggest_radius(chart, gross, inputs.chart_boom, previous);
+    let new = suggest_radius(chart, gross, inputs.chart_boom, next);
+    let untouched = is_suggestion(Some(inputs.working_radius), old);
+    match (old, new) {
+        (Some(old), Some(new)) if untouched && (old - new).abs() >= 1e-9 => {
+            radius_changed(inputs, chart, new)
+        }
+        _ => inputs.clone(),
+    }
+}
+
+/// Whether the current value is still the suggestion the old rule made.
+fn is_suggestion(current: Option<f64>, suggested: Option<f64>) -> bool {
+    matches!(
+        (current, suggested),
+        (Some(current), Some(suggested)) if (current - suggested).abs() < 1e-9
+    )
+}
+
 /// The workbook table the Crane tab shows under the chart controls.
 ///
 /// `(headers, rows)` of already-formatted strings; the matrix layout lists the
@@ -2419,4 +2477,112 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
         assert!(error.0.contains("larger than 24 MB"), "{}", error.0);
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn a_suggested_radius_follows_a_rule_change_but_a_chosen_one_does_not() {
+        let chart = matrix_chart();
+        // At 2,100 kg the 1.25 rule suggests 5 m (2,500 kg is too little at
+        // 10 m); the 1.15 rule suggests 10 m (it needs 2,415 kg).
+        let imported = imported_inputs(
+            &CraneInputs::default(),
+            &chart,
+            "Chart.xlsx",
+            2100.0,
+            SafetyRule::Telescopic,
+        );
+        assert_eq!(imported.working_radius, 5.0);
+        let followed = resuggested(
+            &imported,
+            &chart,
+            2100.0,
+            SafetyRule::Telescopic,
+            SafetyRule::Lattice,
+        );
+        assert_eq!(followed.working_radius, 10.0);
+        assert_eq!(followed.rows[0].radius, 10.0);
+        assert_eq!(followed.rows[0].capacity, 2500.0);
+
+        // A radius the operator chose is their decision, not the rule's.
+        let chosen = radius_changed(&imported, &chart, 16.0);
+        let kept = resuggested(
+            &chosen,
+            &chart,
+            2100.0,
+            SafetyRule::Telescopic,
+            SafetyRule::Lattice,
+        );
+        assert_eq!(kept.working_radius, 16.0);
+    }
+
+    #[test]
+    fn a_manual_entry_is_not_a_suggestion_and_does_not_move() {
+        let chart = matrix_chart();
+        let imported = imported_inputs(
+            &CraneInputs::default(),
+            &chart,
+            "Chart.xlsx",
+            2100.0,
+            SafetyRule::Telescopic,
+        );
+        let manual = forget_chart(&imported);
+        let kept = resuggested(
+            &manual,
+            &chart,
+            2100.0,
+            SafetyRule::Telescopic,
+            SafetyRule::Lattice,
+        );
+        assert_eq!(kept.working_radius, manual.working_radius);
+        assert_eq!(kept.chart_source, "");
+    }
+
+    #[test]
+    fn a_suggested_jib_angle_follows_a_rule_change() {
+        let chart = read_chart(&build_workbook("Chart", &new_format_rows())).unwrap();
+        let imported = imported_inputs(
+            &CraneInputs::default(),
+            &chart,
+            "TR350M-1.xlsx",
+            460.0,
+            SafetyRule::Telescopic,
+        );
+        // The 45 deg column carries 550 kg. At 460 kg the lattice rule needs
+        // 529 kg, so it suggests 45 deg; the 1.25 rule needs 575 kg, so it
+        // moves to the 83 deg column (1,800 kg).
+        let lattice = jib_changed(
+            &imported,
+            &chart,
+            "boom_jib",
+            Some(7.2),
+            Some(25.0),
+            460.0,
+            SafetyRule::Lattice,
+        );
+        assert_eq!(lattice.boom_angle_deg, Some(45.0));
+        let followed = resuggested(
+            &lattice,
+            &chart,
+            460.0,
+            SafetyRule::Lattice,
+            SafetyRule::Telescopic,
+        );
+        assert_eq!(followed.boom_angle_deg, Some(83.0));
+        assert_eq!(followed.rows[0].angle, 83.0);
+
+        // An angle the operator chose is theirs, exactly like the radius.
+        let chosen = CraneInputs {
+            boom_angle_deg: Some(90.0),
+            ..lattice.clone()
+        };
+        let kept = resuggested(
+            &chosen,
+            &chart,
+            460.0,
+            SafetyRule::Lattice,
+            SafetyRule::Telescopic,
+        );
+        assert_eq!(kept.boom_angle_deg, Some(90.0));
+    }
+
+
 }

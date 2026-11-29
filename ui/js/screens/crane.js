@@ -150,8 +150,9 @@ export function createCraneScreen(ctx) {
               style: { margin: "12px 0 0" },
               text:
                 "Matrix charts (boom lengths across the top) are read at the selected boom; " +
-                "the working radius is suggested, when the chart is imported or the boom " +
-                "changes, as the farthest charted radius that still meets the required " +
+                "the working radius is suggested, when the chart is imported, the boom length " +
+                "changes, or the safety factor changes while the value is still the " +
+                "suggestion, as the farthest charted radius that still meets the required " +
                 "capacity for the selected safety factor.",
             }),
           ),

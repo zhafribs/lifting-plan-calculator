@@ -113,7 +113,7 @@ Things worth knowing about the import:
 - A matrix chart is read from the longest main boom by default. You can choose another boom length from the **Boom length** list after the import.
 - The **Working radius** list shows the charted radii at the selected boom.
 - If the workbook carries a jib sheet, a **Jib configuration** card appears. Choose the main boom, boom with jib, or boom with extended jib, then set the boom angle and jib offset angle.
-- The app suggests the farthest radius that still meets the required capacity for the chosen safety factor. Enter the lift weight first, or the suggestion cannot be calculated.
+- The app suggests the farthest radius that still meets the required capacity for the chosen safety factor. If you change the safety factor, the suggestion is re-run while the radius is still the suggested one; a radius you chose yourself stays where you put it. Enter the lift weight first, or the suggestion cannot be calculated.
 
 The workbook table starts collapsed after an import, so the chart controls stay in view. Click **▸ Workbook table** to open it, and **▾ Workbook table** to fold it away. It is a quick way to confirm the import picked up the right columns.
 

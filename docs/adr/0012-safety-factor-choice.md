@@ -57,7 +57,12 @@ submitted under. The owner asked for the rule to be a per-plan choice.
   **WITHIN LIMIT** under the lattice rule, because the lattice window is 86.95%.
   That is the point of the choice, not a rounding difference.
 - The suggested working radius and jib angle follow the rule, so importing a
-  chart under the 75% rule suggests a nearer radius than under 1.25.
+  chart under the 75% rule suggests a nearer radius than under 1.25. Changing
+  the rule later re-runs that suggestion **only while the radius (or jib angle)
+  is still the previous suggestion**: a value the operator chose is an input,
+  and a rule change re-bands the check rather than moving the crane. If the new
+  rule has no charted row that carries the lift, the radius (or angle) stays
+  where it was and the check reports the overload.
 - Saved plans record the rule. The plan file is raised to **format version 2**
   (`plan.rs`), because a 2.19.0 plan opened by an older build would otherwise be
   checked under the 1.25 default without saying so. A 2.18.x build refuses a

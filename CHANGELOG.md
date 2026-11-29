@@ -2,6 +2,18 @@
 
 Nothing yet.
 
+## [2.18.1] - 2026-11-29
+
+### Fixed
+
+- **The required-capacity working fits the plan.** The longer "Required
+  capacity at 125% of gross, W" equation ran off the right edge of the plan
+  details. It is now set on two aligned lines, so it fits the column.
+
+### Notes
+
+- No figure, verdict or rule changed; this is a layout fix on 2.18.0.
+
 ## [2.18.0] - 2026-11-29
 
 ### Changed

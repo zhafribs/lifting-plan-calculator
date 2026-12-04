@@ -17,11 +17,11 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-calamine = "0.38.0"
+calamine = "0.39.0"
 rfd = "0.18.0"
 ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
 url = "2"
-sha2 = "0.10"
+sha2 = "0.11"
 lopdf = { version = "0.47.0", default-features = false }
 ed25519-compact = "2.6.1"
 
@@ -42,7 +42,7 @@ webkit2gtk = "2.0"
 webview2-com = "0.39"
 windows-core = "0.62"
 # ShellExecuteW for the desktop opener: a URL or file name must never reach a shell.
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_Graphics_Dwm",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",

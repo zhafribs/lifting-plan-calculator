@@ -59,6 +59,40 @@ chmod +x Lifting-Plan-Calculator-<version>-linux-x86_64.AppImage
 The AppImage carries the GTK and WebKit libraries it needs, so the target
 machine does not need anything installed for it.
 
+### NixOS / Nix (flake)
+
+The repository is a flake, so NixOS and other Nix users can build and run it
+without the AppImage:
+
+```bash
+# run it without installing
+nix run github:zhafribs/lifting-plan-calculator
+
+# or install it into the user profile
+nix profile install github:zhafribs/lifting-plan-calculator
+```
+
+To keep it on a NixOS system, add the flake as an input and put its package in
+`environment.systemPackages`:
+
+```nix
+{
+  inputs.lifting-plan-calculator.url = "github:zhafribs/lifting-plan-calculator";
+  inputs.lifting-plan-calculator.inputs.nixpkgs.follows = "nixpkgs";
+
+  # in a NixOS module:
+  environment.systemPackages = [
+    inputs.lifting-plan-calculator.packages.${pkgs.stdenv.hostPlatform.system}.default
+  ];
+}
+```
+
+The flake also exports `overlays.default` (`pkgs.lifting-plan-calculator`) and a
+`devShells.default` with the GTK/WebKit build inputs. The package builds from
+source, so `nix flake update` is how it updates; the in-app Linux updater only
+replaces the AppImage, so it does not apply here. No extra binary cache is
+needed: the build reuses `cache.nixos.org` and fetches the locked crates.
+
 ### Windows
 
 The installer puts the app in `C:\Program Files\Lifting Plan Calculator`: the

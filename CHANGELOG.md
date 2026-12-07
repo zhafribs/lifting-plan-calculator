@@ -1,6 +1,10 @@
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **NixOS and Nix install.** The repository is now a flake: `nix run
+  github:zhafribs/lifting-plan-calculator` runs the app, and the package can be
+  added to a NixOS or Home Manager configuration. The README explains it.
 
 ## [2.19.2] - 2026-11-30
 

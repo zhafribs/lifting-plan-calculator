@@ -6,6 +6,14 @@
   github:zhafribs/lifting-plan-calculator` runs the app, and the package can be
   added to a NixOS or Home Manager configuration. The README explains it.
 
+### Security
+
+- **The dependency audit is clean again.** `calamine` moves 0.38.0 → 0.39.0 for
+  RUSTSEC-2026-0628 (crafted `.xls`/`.xlsb`/`.ods` files), `serde_json`
+  1.0.154 → 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650, and the
+  yanked `pin-project-lite` moves to 0.2.19. No application code changed; the
+  chart reader's figures and the tests over the example workbooks are the same.
+
 ## [2.19.2] - 2026-11-30
 
 ### Changed

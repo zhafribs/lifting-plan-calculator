@@ -12,6 +12,7 @@ import { createPdfViewer } from "../pdf-viewer.js";
 import { pageFirstBox } from "../pdf-math.js";
 import { withTimeout } from "../async.js";
 import { buildReportKey, createSingleFlight, ensureQuality } from "../report-build.js";
+import { DIAGRAM_SCALE_DEFAULT } from "../graph/diagram-scale.js";
 
 export function createReportScreen(ctx) {
   const { store, catalog, toast } = ctx;
@@ -64,7 +65,7 @@ export function createReportScreen(ctx) {
   const pageBreaks = new Set();
   const breakBoxes = {};
   const checkNodes = {
-    plan: ["Plan details", "The reference, issued date and sign-off lines"],
+    plan: ["Plan details", "The reference and sign-off lines"],
     crane: ["Crane", "Capacity check against the load chart"],
     lines: ["Load Items and Lifting Tackle", "The lines that make up the lift"],
     outrigger: ["Outrigger Pad Size", "Bearing area from the BS 8004 ground table"],
@@ -112,9 +113,9 @@ export function createReportScreen(ctx) {
 
   const diagramInput = el("input", { type: "checkbox" });
   diagramInput.checked = true;
-  let diagramScale = 50;
+  let diagramScale = DIAGRAM_SCALE_DEFAULT;
   const diagramScaleInput = numberInput({
-    value: 50,
+    value: DIAGRAM_SCALE_DEFAULT,
     onInput: (value) => {
       const parsed = Number(value);
       if (Number.isFinite(parsed) && parsed > 0) {
@@ -130,7 +131,9 @@ export function createReportScreen(ctx) {
   // value the report actually used.
   diagramScaleInput.addEventListener("blur", () => {
     const parsed = Number(diagramScaleInput.value);
-    const next = Number.isFinite(parsed) ? Math.min(100, Math.max(25, parsed)) : 50;
+    const next = Number.isFinite(parsed)
+      ? Math.min(100, Math.max(25, parsed))
+      : DIAGRAM_SCALE_DEFAULT;
     diagramScaleInput.value = String(next);
     diagramScale = next;
     schedulePreview(0);
@@ -143,7 +146,11 @@ export function createReportScreen(ctx) {
       schedulePdf(0);
       return;
     }
-    const url = captureWorkingDiagram({ scale: previewMode === "pages" ? 3 : 2, format: "svg" });
+    const url = captureWorkingDiagram({
+      scale: previewMode === "pages" ? 3 : 2,
+      format: "svg",
+      diagramScale,
+    });
     if (!url) {
       diagramInput.checked = false;
       diagramScaleInput.disabled = true;
@@ -839,7 +846,11 @@ export function createReportScreen(ctx) {
     try {
       const captureStarted = performance.now();
       const diagram = diagramInput.checked
-        ? captureWorkingDiagram({ scale: quality === "export" ? 3 : 2, format: "svg" })
+        ? captureWorkingDiagram({
+            scale: quality === "export" ? 3 : 2,
+            format: "svg",
+            diagramScale,
+          })
         : null;
       if (diagramInput.checked && !diagram) diagramInput.checked = false;
       if (diagramInput.checked) timed("diagram", captureStarted, quality);

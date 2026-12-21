@@ -212,7 +212,7 @@ The Graph tab draws the working range to scale. It is a visual check on the cran
 
 When a new-format workbook is loaded in Crane, the diagram follows the crane position, boom length and working radius from that tab. If you edit the diagram by hand, a **Reset to Crane Tab** button appears so you can return to the workbook position.
 
-To put the diagram in the report, tick **Working range diagram** in the Summary tab.
+To put the diagram in the report, tick **Working range diagram** in the Summary tab. Changing the diagram's scale there changes its width on the plan; its labels keep the same printed size.
 
 ---
 
@@ -273,9 +273,9 @@ Summary turns the inputs into a printable plan. Every figure is shown with the f
 
 Tick the sections you want:
 
-- **Plan details** — the reference, issued date and sign-off lines. Unticking
-  it removes them from the plan details; the figures, diagram and load lists
-  stay, and the reference still prints in the page footer.
+- **Plan details** — the reference and sign-off lines at the end of the plan.
+  Unticking it removes them; the figures, diagram and load lists stay, and the
+  reference still prints in the page footer.
 - **Crane**
 - **Load Items and Lifting Tackle**
 - **Working range diagram**
@@ -288,7 +288,7 @@ The preview follows the other tabs live.
 
 ### Fill in the plan details
 
-Enter the **Plan reference**, **Prepared by**, **Checked by** and **Approved by**. These lines are printed on the plan and are not used by the calculation engine. The **Issued** date is taken from the plan: a saved plan keeps the date it was saved with, and a new plan starts with today's date.
+Enter the **Plan reference**, **Prepared by**, **Checked by** and **Approved by**. These lines print at the bottom of the plan and are not used by the calculation engine. The **Issued** date is taken from the plan: a saved plan keeps the date it was saved with, and a new plan starts with today's date. It prints beside the crane name in the plan title.
 
 You can also edit the **Footer** centre text. It is printed in the centre of every page.
 

@@ -575,120 +575,41 @@ pub fn working_grid(blocks: &[String]) -> String {
     out
 }
 
-/// `48.00°` rather than `48.00 °` in the head's prose.
-fn degrees(angle: f64) -> String {
-    fmt(Some(angle), 2, "\u{00b0}").replace(" \u{00b0}", "\u{00b0}")
-}
-
-/// The six figures that decide the plan, as two rows of three cards.
+/// The three figures that stay in the plan head: the lift, the chart and the
+/// machine. Required capacity and usage are worked beside the diagram, and the
+/// boom, radius and angle are on the diagram itself.
 fn metrics_table(crane: &CraneResult, gross: f64) -> String {
     let chart_value = crane
         .chart_capacity_kg
         .map(|capacity| fmt(Some(capacity), 2, "kg"))
         .unwrap_or_else(|| "Not evaluated".to_string());
-    let usage_value = crane
-        .capacity_usage_percent
-        .map(|usage| format!("{:.2}%", usage))
-        .unwrap_or_else(|| "\u{2014}".to_string());
-    let required_value = if gross > 0.0 {
-        fmt(Some(crane.safety.required(gross).unwrap_or(0.0)), 2, "kg")
-    } else {
-        "\u{2014}".to_string()
-    };
     let booked_value = if crane.crane_capacity_kg != 0.0 {
         fmt(Some(crane.crane_capacity_kg), 2, "kg")
     } else {
         "Not entered".to_string()
     };
-    let boom_value = crane
-        .boom_m
-        .filter(|value| *value != 0.0)
-        .map(|boom| fmt(Some(boom), 2, "m"))
-        .unwrap_or_else(|| "\u{2014}".to_string());
-    let radius_value = if crane.radius_m != 0.0 {
-        fmt(Some(crane.radius_m), 2, "m")
-    } else {
-        "\u{2014}".to_string()
-    };
-    let angle_value = crane
-        .boom_angle_deg
-        .filter(|value| *value != 0.0)
-        .map(degrees)
-        .unwrap_or_else(|| "\u{2014}".to_string());
-    let config_value = format!("{boom_value} / {radius_value} / {angle_value}");
-    let (usage_band, usage_sub): (String, String) =
-        match crane.capacity_usage_percent.and(crane.capacity_band) {
-            Some(UsageState::Over) => (
-                "<span class=\"metric-band over\">WARNING</span>".to_string(),
-                "over chart capacity".to_string(),
-            ),
-            Some(UsageState::Within) => (
-                "<span class=\"metric-band within\">WITHIN LIMIT</span>".to_string(),
-                String::new(),
-            ),
-            Some(UsageState::Caution) => (
-                "<span class=\"metric-band caution\">CAUTION</span>".to_string(),
-                format!("past the {} allowable", crane.safety.usage_label()),
-            ),
-            None => {
-                let message = if crane.chart_capacity_kg.is_some() {
-                    "enter the lift weight"
-                } else {
-                    "enter the load chart"
-                };
-                (
-                    "<span class=\"metric-band neutral\">NOT EVALUATED</span>".to_string(),
-                    message.to_string(),
-                )
-            }
-        };
-    let usage_sub = if usage_sub.is_empty() {
-        String::new()
-    } else {
-        format!("<span class=\"metric-sub\">{}</span>", escape(&usage_sub))
-    };
-    let usage_cell = format!(
-        "<td><span class=\"metric-k\">Usage at working radius</span>\
-         <span class=\"metric-line\"><span class=\"metric-v\">{}</span>{}</span>{}</td>",
-        escape(&usage_value),
-        usage_band,
-        usage_sub
-    );
 
     format!(
-        "<table class=\"metrics\"><tr>{}{}{}</tr><tr>{}{}{}</tr></table>",
+        "<table class=\"metrics\"><tr>{}{}{}</tr></table>",
         metric_cell("Gross load at hook", &fmt(Some(gross), 2, "kg"), ""),
         metric_cell_aside(
             "Chart capacity",
             &chart_value,
             "at this radius / boom angle",
         ),
-        usage_cell,
-        metric_cell_aside(
-            "Required capacity",
-            &required_value,
-            &format!("gross {}", crane.safety.factor_text()),
-        ),
         metric_cell("Crane rating", &booked_value, ""),
-        metric_cell("Boom / radius / angle", &config_value, ""),
     )
 }
 
-/// The plan's head: title and model, the plan's own lines, then the figures
-/// and the verdict. Printed even when no crane section is selected — a plan is
-/// signed on paper, and a blank line is what gets a name written on it.
-///
-/// `details` is the report screen's "Plan details" tick: it hides only the
-/// reference, issued and sign-off lines, not the figures, the diagram or the
-/// line lists. Those belong to the plan whichever way the tick sits.
+/// The plan's head: title and model with the issued date beside them, then the
+/// three figures and the diagram. The reference and sign-off lines print at the
+/// bottom of the report instead.
 fn plan_head(
-    signoff: &PlanSignoff,
     issued_at: Option<&str>,
     gross: f64,
     crane: Option<&CraneResult>,
     diagram: Option<(&str, f64)>,
     lines: Option<String>,
-    details: bool,
 ) -> String {
     let entry = |value: &str| {
         if value.trim().is_empty() {
@@ -707,31 +628,12 @@ fn plan_head(
             ));
         }
     }
-    out.push_str("</h1></div>");
+    out.push_str(&format!(
+        "<span class=\"plan-issued\">Issued {}</span></h1></div>",
+        escape(&entry(issued_at.unwrap_or_default()))
+    ));
 
     out.push_str("<section class=\"plan-head\">");
-    if details {
-        out.push_str("<div class=\"plan-details\">");
-        out.push_str(&heading(1, "Plan Details"));
-        out.push_str("<table class=\"plan-meta\"><colgroup><col class=\"ref\">\
-                      <col class=\"issued\"><col class=\"pb\"><col class=\"cb\">\
-                      <col class=\"ab\"></colgroup><tr>");
-        for (key, value) in [
-            ("Reference", entry(&signoff.reference)),
-            ("Issued", entry(issued_at.unwrap_or_default())),
-            ("Prepared by", entry(&signoff.prepared_by)),
-            ("Checked by", entry(&signoff.checked_by)),
-            ("Approved by", entry(&signoff.approved_by)),
-        ] {
-            out.push_str(&format!(
-                "<td><span class=\"k\">{}</span><span class=\"v\">{}</span></td>",
-                escape(key),
-                escape(&value)
-            ));
-        }
-        out.push_str("</tr></table></div>");
-    }
-
     if let Some(result) = crane {
         out.push_str(&metrics_table(result, gross));
     }
@@ -765,6 +667,35 @@ fn plan_head(
     }
 
     out.push_str("</section>");
+    out
+}
+
+/// The reference and sign-off lines at the bottom of the plan. A blank line is
+/// what gets a name written on it, so every field prints even when empty.
+fn signoff_block(signoff: &PlanSignoff) -> String {
+    let entry = |value: &str| {
+        if value.trim().is_empty() {
+            crate::figures::NOTHING.to_string()
+        } else {
+            value.trim().to_string()
+        }
+    };
+    let mut out = String::from("<section class=\"plan-signoff\">");
+    out.push_str("<table class=\"plan-meta\"><colgroup><col class=\"ref\">\
+                  <col class=\"pb\"><col class=\"cb\"><col class=\"ab\"></colgroup><tr>");
+    for (key, value) in [
+        ("Reference", entry(&signoff.reference)),
+        ("Prepared by", entry(&signoff.prepared_by)),
+        ("Checked by", entry(&signoff.checked_by)),
+        ("Approved by", entry(&signoff.approved_by)),
+    ] {
+        out.push_str(&format!(
+            "<td><span class=\"k\">{}</span><span class=\"v\">{}</span></td>",
+            escape(key),
+            escape(&value)
+        ));
+    }
+    out.push_str("</tr></table></section>");
     out
 }
 
@@ -935,8 +866,8 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
     let (reference, footer_center) =
         footer_texts(&reference, inputs.footer_center.as_deref());
     // The report screen's "Plan details" tick hides the reference and sign-off
-    // lines only. The plan head itself always prints: the figures, the diagram
-    // and the line lists are the plan, whichever way that tick sits.
+    // block at the bottom. The plan head always prints, and the issued date
+    // stays beside the title.
     let details_on = !include.iter().any(|section| section == "no-plan");
     let lines_on = !include.iter().any(|section| section == "no-lines");
     let mut parts: Vec<String> = vec![
@@ -949,7 +880,8 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
         "<div class=\"report\">".to_string(),
     ];
     // The diagram belongs to the plan head. The Plan details tick hides only
-    // the reference and sign-off row, so the diagram prints either way.
+    // the reference and sign-off block at the bottom, so the diagram prints
+    // either way.
     let diagram = working_diagram.map(|source| {
         let scale = inputs.diagram_scale.unwrap_or(100.0).clamp(25.0, 100.0);
         (source, scale)
@@ -965,13 +897,11 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
     };
     let lines_in_head = !breaks("lines");
     parts.push(plan_head(
-        &inputs.signoff,
         inputs.issued_at.as_deref(),
         gross,
         crane_for_head,
         diagram,
         lines.as_ref().filter(|_| lines_in_head).cloned(),
-        details_on,
     ));
     if let Some(lines) = &lines {
         // Inside the plan box unless a page break needs the lists to start
@@ -1059,6 +989,10 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
         ));
     }
 
+    if details_on {
+        parts.push(signoff_block(&inputs.signoff));
+    }
+
     parts.push("</div>".to_string());
     renumber_sections(&parts.join(""))
 }
@@ -1087,6 +1021,35 @@ fn renumber_sections(html: &str) -> String {
     out
 }
 
+/// The capacity verdict and its short note, printed under the usage working.
+fn usage_band(crane: &CraneResult) -> (String, String) {
+    match crane.capacity_usage_percent.and(crane.capacity_band) {
+        Some(UsageState::Over) => (
+            "<span class=\"metric-band over\">WARNING</span>".to_string(),
+            "over chart capacity".to_string(),
+        ),
+        Some(UsageState::Within) => (
+            "<span class=\"metric-band within\">WITHIN LIMIT</span>".to_string(),
+            String::new(),
+        ),
+        Some(UsageState::Caution) => (
+            "<span class=\"metric-band caution\">CAUTION</span>".to_string(),
+            format!("past the {} allowable", crane.safety.usage_label()),
+        ),
+        None => {
+            let message = if crane.chart_capacity_kg.is_some() {
+                "enter the lift weight"
+            } else {
+                "enter the load chart"
+            };
+            (
+                "<span class=\"metric-band neutral\">NOT EVALUATED</span>".to_string(),
+                message.to_string(),
+            )
+        }
+    }
+}
+
 /// The crane, its boom and the capacity check against the load chart.
 fn crane_workings(crane: &CraneResult, gross: f64) -> String {
     let chart_capacity = crane.chart_capacity_kg;
@@ -1099,6 +1062,12 @@ fn crane_workings(crane: &CraneResult, gross: f64) -> String {
     let applied_load = crane.safety.required(gross).unwrap_or(0.0);
     let factor = crane.safety.factor_latex();
     let usage = crane.capacity_usage_percent;
+    let (band, sub) = usage_band(crane);
+    let sub = if sub.is_empty() {
+        String::new()
+    } else {
+        format!("<span class=\"metric-sub\">{}</span>", escape(&sub))
+    };
 
     // The inline product is wider than the right-hand column at the report's
     // equation size, so the working is set on two aligned lines and the widest
@@ -1129,17 +1098,18 @@ fn crane_workings(crane: &CraneResult, gross: f64) -> String {
             ];
             format!(
                 "<div class=\"plan-work\"><div class=\"work-label\">\
-                 Usage, % of chart capacity</div>{}</div>",
+                 Usage, % of chart capacity</div>{}{band}{sub}</div>",
                 equation(&format!(
                     "\\begin{{aligned}}{}\\end{{aligned}}",
                     lines.join(" \\\\ ")
                 ))
             )
         }
-        _ => "<div class=\"plan-work\"><div class=\"work-label\">\
-              Usage, % of chart capacity</div>\
-              <div class=\"work-empty\">Not evaluated</div></div>"
-            .to_string(),
+        _ => format!(
+            "<div class=\"plan-work\"><div class=\"work-label\">\
+             Usage, % of chart capacity</div>\
+             <div class=\"work-empty\">Not evaluated</div>{band}{sub}</div>"
+        ),
     };
     format!("{required}{used}")
 }
@@ -1231,10 +1201,11 @@ mod tests {
         };
         let html = build_report_html(&inputs, &["crane".to_string()]);
         assert!(html.contains(
-            "<span class=\"k\">Reference</span><span class=\"v\">LP-2026-014</span>"
+            "<span class=\"plan-issued\">Issued 13-11-2026</span>"
         ));
+        assert!(html.contains("<section class=\"plan-signoff\">"));
         assert!(html.contains(
-            "<span class=\"k\">Issued</span><span class=\"v\">13-11-2026</span>"
+            "<span class=\"k\">Reference</span><span class=\"v\">LP-2026-014</span>"
         ));
         assert!(html.contains(
             "<span class=\"k\">Prepared by</span><span class=\"v\">A. Riggs</span>"
@@ -1245,14 +1216,21 @@ mod tests {
         assert!(html.contains(
             "<span class=\"k\">Approved by</span><span class=\"v\">\u{2014}</span>"
         ));
+        let issued = html.find("Issued 13-11-2026").unwrap();
+        let head = html.find("<section class=\"plan-head\">").unwrap();
+        let signoff = html.find("<section class=\"plan-signoff\">").unwrap();
+        assert!(issued < head, "issued date sits beside the title");
+        assert!(head < signoff, "reference and sign-off sit at the bottom");
     }
 
     #[test]
     fn a_plan_with_no_details_still_prints_the_blank_lines() {
         let inputs = ReportInputs::default();
         let html = build_report_html(&inputs, &["crane".to_string()]);
-        assert!(html.contains("<h2>1. PLAN DETAILS</h2>"));
-        for label in ["Reference", "Issued", "Prepared by", "Checked by", "Approved by"] {
+        assert!(!html.contains("PLAN DETAILS"));
+        assert!(html.contains("<span class=\"plan-issued\">Issued \u{2014}</span>"));
+        assert!(html.contains("<section class=\"plan-signoff\">"));
+        for label in ["Reference", "Prepared by", "Checked by", "Approved by"] {
             assert!(
                 html.contains(&format!(
                     "<span class=\"k\">{label}</span><span class=\"v\">\u{2014}</span>"
@@ -1275,16 +1253,16 @@ mod tests {
     }
 
     #[test]
-    fn the_usage_card_asks_for_what_is_missing() {
+    fn the_usage_working_asks_for_what_is_missing() {
         let mut no_chart = example_crane();
         no_chart.chart_capacity_kg = None;
         no_chart.capacity_usage_percent = None;
-        assert!(metrics_table(&no_chart, 0.0).contains("enter the load chart"));
+        assert!(crane_workings(&no_chart, 2000.0).contains("enter the load chart"));
 
         let mut no_weight = example_crane();
         no_weight.chart_capacity_kg = Some(16_000.0);
         no_weight.capacity_usage_percent = None;
-        assert!(metrics_table(&no_weight, 0.0).contains("enter the lift weight"));
+        assert!(crane_workings(&no_weight, 0.0).contains("enter the lift weight"));
     }
 
     #[test]
@@ -1350,18 +1328,23 @@ mod tests {
         for expected in [
             "<h1>Lifting Plan",
             "<span class=\"plan-crane\"> - Kobelco CKE90G-2</span>",
+            "<span class=\"plan-issued\">Issued \u{2014}</span>",
             "<span class=\"metric-k\">Chart capacity</span>\
              <span class=\"metric-aside\">at this radius / boom angle</span></span>\
              <span class=\"metric-v\">16,000.00 kg</span>",
             "<span class=\"metric-k\">Gross load at hook</span>\
              <span class=\"metric-v\">2,000.00 kg</span>",
-            "<span class=\"metric-k\">Required capacity</span>\
-             <span class=\"metric-aside\">gross \u{00d7} 1.25</span></span>\
-             <span class=\"metric-v\">2,500.00 kg</span>",
-            "<span class=\"metric-k\">Boom / radius / angle</span>\
-             <span class=\"metric-v\">40.00 m / 8.00 m / 48.00\u{00b0}</span>",
+            "<span class=\"metric-k\">Crane rating</span>\
+             <span class=\"metric-v\">90,000.00 kg</span>",
         ] {
             assert!(html.contains(expected), "missing {expected}");
+        }
+        for removed in [
+            "<span class=\"metric-k\">Required capacity</span>",
+            "<span class=\"metric-k\">Usage at working radius</span>",
+            "<span class=\"metric-k\">Boom / radius / angle</span>",
+        ] {
+            assert!(!html.contains(removed), "removed card still prints: {removed}");
         }
         // The head no longer repeats the configuration, the band or the chart
         // provenance: the cards and the verdict carry them once.
@@ -1374,18 +1357,16 @@ mod tests {
 
     #[test]
     fn each_rule_prints_its_own_factor_and_required_capacity() {
-        for (rule, latex, note, required) in [
+        for (rule, latex, required) in [
             (
                 crate::calc::SafetyRule::Lattice,
                 "\\times 1.15",
-                "gross \u{00d7} 1.15",
-                "2,300.00 kg",
+                "2{,}300.00",
             ),
             (
                 crate::calc::SafetyRule::Chart75,
                 "\\div 0.75",
-                "gross \u{00f7} 0.75",
-                "2,666.67 kg",
+                "2{,}666.67",
             ),
         ] {
             let crane = solve_crane_with(&example_crane_inputs(), 2000.0, rule).unwrap();
@@ -1397,10 +1378,9 @@ mod tests {
                 "missing the {latex} working"
             );
             assert!(
-                html.contains(&format!("<span class=\"metric-aside\">{note}</span>")),
-                "missing the {note} note"
+                html.contains(&format!("= {required}\\ \\text{{kg}}")),
+                "missing the {required} required capacity"
             );
-            assert!(html.contains(required), "missing {required}");
         }
     }
 
@@ -1428,13 +1408,13 @@ mod tests {
     }
 
     #[test]
-    fn the_usage_card_bands_follow_the_chart_usage() {
+    fn the_usage_bands_follow_the_chart_usage() {
         for (gross, class, phrase) in [
             (13_000.0, "caution", "past the 80% allowable"),
             (17_600.0, "over", "over chart capacity"),
         ] {
             let crane = solve_crane(&example_crane_inputs(), gross).unwrap();
-            let html = metrics_table(&crane, gross);
+            let html = crane_workings(&crane, gross);
             assert!(
                 html.contains(&format!("<span class=\"metric-band {class}\">")),
                 "missing {class} band"
@@ -1444,7 +1424,7 @@ mod tests {
         // Exactly 80% is still within the margin; the boundary is not rounded
         // in the reader's favour.
         let crane = solve_crane(&example_crane_inputs(), 12_800.0).unwrap();
-        let html = metrics_table(&crane, 12_800.0);
+        let html = crane_workings(&crane, 12_800.0);
         assert!(html.contains("<span class=\"metric-band within\">WITHIN LIMIT</span>"));
         assert!(!html.contains("past the 80% allowable"));
     }
@@ -1473,10 +1453,7 @@ mod tests {
              <span class=\"metric-aside\">at this radius / boom angle</span></span>\
              <span class=\"metric-v\">Not evaluated</span>"
         ));
-        assert!(html.contains(
-            "<span class=\"metric-k\">Boom / radius / angle</span>\
-             <span class=\"metric-v\">\u{2014} / \u{2014} / \u{2014}</span>"
-        ));
+        assert!(!html.contains("Boom / radius / angle"));
         assert_eq!(blank.capacity_status, "Enter the load chart to check capacity.");
         assert!(html.contains(
             "<span class=\"metric-band neutral\">NOT EVALUATED</span>"
@@ -1499,7 +1476,7 @@ mod tests {
         let nothing = report(example_crane(), &[]);
         assert!(nothing.contains("<h1>Lifting Plan"));
         // The plan's own details are always printed; the solved sections are not.
-        assert!(nothing.contains("PLAN DETAILS"));
+        assert!(nothing.contains("<section class=\"plan-signoff\">"));
         assert!(!nothing.contains("Crane rating"));
         assert!(!nothing.contains("Kobelco CKE90G-2"));
         assert!(report(example_crane(), &["crane"]).contains("Kobelco CKE90G-2"));
@@ -1509,18 +1486,18 @@ mod tests {
     fn hiding_plan_details_keeps_the_figures_and_drops_the_signoff_lines() {
         let html = report(example_crane(), &["crane", "no-plan"]);
         assert!(html.contains("<h1>Lifting Plan"));
-        for gone in [
-            "PLAN DETAILS",
-            "Reference",
-            "Issued",
-            "Prepared by",
-            "Checked by",
-            "Approved by",
-        ] {
+        assert!(html.contains("<span class=\"plan-issued\">Issued \u{2014}</span>"));
+        assert!(!html.contains("<section class=\"plan-signoff\">"));
+        for gone in ["Reference", "Prepared by", "Checked by", "Approved by"] {
             assert!(!html.contains(gone), "plan details still prints {gone}");
         }
         // The figures are the plan, not the sign-off block.
-        for kept in ["Gross load at hook", "Required capacity", "Crane rating"] {
+        for kept in [
+            "Gross load at hook",
+            "Chart capacity",
+            "Crane rating",
+            "Required capacity, W",
+        ] {
             assert!(html.contains(kept), "hiding plan details removed {kept}");
         }
         // The diagram, the line lists and the verdict are the plan too.

@@ -27,6 +27,10 @@ test("the key changes with state, size and scale", () => {
     captureKey(state, 900, 700, 3, "svg"),
     captureKey(state, 900, 700, 3, "png"),
   );
+  assert.notEqual(
+    captureKey(state, 900, 700, 3, "svg", 50),
+    captureKey(state, 900, 700, 3, "svg", 100),
+  );
 });
 
 test("the cache hits, and evicts the least recently used entry", () => {

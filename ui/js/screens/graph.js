@@ -13,6 +13,11 @@ import * as geo from "../graph/geometry.js";
 import { captureKey, createCaptureCache } from "../graph/capture-cache.js";
 import { createSvgSurface } from "../graph/svg-surface.js";
 import { DIAGRAM_FONT } from "../graph/diagram-font.js";
+import {
+  DIAGRAM_SCALE_DEFAULT,
+  SCREEN_LABEL_SCALE,
+  printLabelScale,
+} from "../graph/diagram-scale.js";
 import { registerDiagramState, registerGraphCapture } from "../graph/snapshot.js";
 import { printify } from "../graph/print-palette.js";
 import { DIAGRAM_DARK, PRINT_PALETTE, diagramPalette } from "../graph/diagram-palette.js";
@@ -26,6 +31,7 @@ const NOTHING = "\u2014";
 let P = DIAGRAM_DARK;
 
 const FONT = ` Inter, "DejaVu Sans", system-ui, sans-serif`;
+const LABEL_SIZE = 10;
 const TIP_HIT_R = 14;
 const CRANE_HIT_R = 20;
 
@@ -140,9 +146,8 @@ export function createGraphScreen(ctx) {
 
   // The report prints the diagram beside the workings, about half the page
   // width. Its labels are sized for the screen; the capture enlarges them so
-  // they read at that smaller size on paper.
-  const SCREEN_LABEL_SCALE = 1.15;
-  const PRINT_LABEL_SCALE = 1.8;
+  // they read at that smaller size on paper, and the print scale is chosen so
+  // the labels keep that printed size whatever width the report gives it.
   let labelScale = SCREEN_LABEL_SCALE;
 
   function setFont(g, weight, size) {
@@ -200,7 +205,7 @@ export function createGraphScreen(ctx) {
   function drawAxesGround(g) {
     const step = gridStep();
     const [x0, x1, y0, y1] = visibleWorld();
-    setFont(g, 400, 10);
+    setFont(g, 400, LABEL_SIZE);
     g.strokeStyle = P.axis;
     g.lineWidth = 1;
     const gy = w2s(0, 0)[1];
@@ -310,7 +315,7 @@ export function createGraphScreen(ctx) {
     }
 
     // envelope angle labels at the arc ends
-    setFont(g, 400, 10);
+    setFont(g, 400, LABEL_SIZE);
     g.fillStyle = P.jib;
     g.textAlign = "left";
     g.textBaseline = "alphabetic";
@@ -353,7 +358,7 @@ export function createGraphScreen(ctx) {
     g.lineTo(zx, py + 5);
     g.stroke();
     const radius = geo.workingRadius(tip);
-    pill(g, (zx + tx) / 2.0, py - 12, `R = ${radius.toFixed(2)} m`, P.boom, 10);
+    pill(g, (zx + tx) / 2.0, py - 12, `R = ${radius.toFixed(2)} m`, P.boom, LABEL_SIZE);
 
     // tip height: dashed line from ground up to the tip
     if (gy >= -50 && gy <= box.h + 50) {
@@ -372,7 +377,7 @@ export function createGraphScreen(ctx) {
       g.stroke();
       const height = tip[1];
       const colour = height < 0 ? P.danger : P.jib;
-      pill(g, tx + 8, (ty + gy) / 2.0, `H = ${height.toFixed(2)} m`, colour, 10);
+      pill(g, tx + 8, (ty + gy) / 2.0, `H = ${height.toFixed(2)} m`, colour, LABEL_SIZE);
     }
   }
 
@@ -392,7 +397,7 @@ export function createGraphScreen(ctx) {
       else g.lineTo(x, y);
     }
     g.stroke();
-    setFont(g, 700, 9);
+    setFont(g, 700, LABEL_SIZE);
     g.fillStyle = P.text;
     const mid = (angle / 2.0) * (Math.PI / 180);
     g.textAlign = "left";
@@ -445,7 +450,7 @@ export function createGraphScreen(ctx) {
     g.fill();
     g.stroke();
 
-    pill(g, px, py + 30, `(${fmtG(state.crane_x)}, ${fmtG(state.crane_y)})`, P.text, 9);
+    pill(g, px, py + 30, `(${fmtG(state.crane_x)}, ${fmtG(state.crane_y)})`, P.text, LABEL_SIZE);
   }
 
   function drawBoom(g) {
@@ -489,7 +494,7 @@ export function createGraphScreen(ctx) {
 
     // Tip location on the diagram itself (always visible), in the same style
     // as the crane location pill, matching the readout's 2-decimal precision.
-    pill(g, tx, ty + 24, `(${tip[0].toFixed(2)}, ${tip[1].toFixed(2)})`, P.text, 9);
+    pill(g, tx, ty + 24, `(${tip[0].toFixed(2)}, ${tip[1].toFixed(2)})`, P.text, LABEL_SIZE);
 
     const hot = hover === "tip" || dragging === "tip";
     const radius = hot ? 9 : 7;
@@ -501,7 +506,7 @@ export function createGraphScreen(ctx) {
     g.fill();
     g.stroke();
     if (hot) {
-      setFont(g, 700, 9);
+      setFont(g, 700, LABEL_SIZE);
       g.fillStyle = P.text;
       g.textAlign = "left";
       g.textBaseline = "alphabetic";
@@ -1131,9 +1136,15 @@ export function createGraphScreen(ctx) {
   // Render the diagram offscreen at report resolution. This must work even
   // when the Graph tab has never been shown, and it re-syncs from the crane
   // tab first so a jib change is reflected without toggling anything.
-  function renderDiagram(width, height, scale = 3, format = "png") {
+  function renderDiagram(
+    width,
+    height,
+    scale = 3,
+    format = "png",
+    diagramScale = DIAGRAM_SCALE_DEFAULT,
+  ) {
     syncFromWorkbook(false);
-    const key = captureKey(state, width, height, scale, format);
+    const key = captureKey(state, width, height, scale, format, diagramScale);
     const cached = captureCache.get(key);
     // A report edit that leaves the crane alone must not pay for a new canvas,
     // a pixel pass and a PNG encode.
@@ -1153,8 +1164,9 @@ export function createGraphScreen(ctx) {
       // about half the page width (around 85 mm), so this stays sharp at 300 dpi.
       // The live preview asks for 2x; it is never printed.
       // The screen sizes are small at page width; the print scale lifts them to
-      // a size that reads on paper without changing the on-screen view.
-      labelScale = PRINT_LABEL_SCALE;
+      // a size that reads on paper without changing the on-screen view, and
+      // printLabelScale keeps that printed size across the diagram's width.
+      labelScale = printLabelScale(diagramScale);
       if (format === "svg") {
         try {
           // The PDF keeps the diagram as vectors: no canvas, no pixel pass and
@@ -1212,8 +1224,14 @@ export function createGraphScreen(ctx) {
 
   syncEnabled();
   updateReadout();
-  registerGraphCapture(({ width = 900, height = 700, scale = 3, format = "png" } = {}) =>
-    renderDiagram(width, height, scale, format),
+  registerGraphCapture(
+    ({
+      width = 900,
+      height = 700,
+      scale = 3,
+      format = "png",
+      diagramScale = DIAGRAM_SCALE_DEFAULT,
+    } = {}) => renderDiagram(width, height, scale, format, diagramScale),
   );
   registerDiagramState(
     () => ({ ...state }),

@@ -63,8 +63,10 @@ pub const REPORT_CSS: &str = r#"
 .report .plan-title-block h1 { font-size: 16pt; line-height: 1; margin: 0;
     text-align: left; letter-spacing: -0.3pt; color: #101820; }
 .report .plan-crane { font-size: 10pt; font-weight: bold; color: #1b2733; }
-.report .plan-details { margin-top: 4pt; }
-.report .plan-head h2 { margin: 3pt 0 2pt; }
+.report .plan-issued { font-size: 8pt; font-weight: normal; color: #6d7a88;
+    margin-left: 8pt; }
+.report .plan-signoff { margin-top: 10pt; padding-top: 4pt;
+    border-top: 1px solid #d9e1e9; break-inside: avoid; page-break-inside: avoid; }
 /* The diagram and the line lists share a row while they fit; the lists wrap
    under the diagram when the page or the chosen scale leaves no room. */
 .report .plan-figure { display: flex; flex-wrap: wrap; align-items: flex-start;
@@ -86,11 +88,10 @@ pub const REPORT_CSS: &str = r#"
     border-top: 0.5pt solid #e4eaf1; padding-top: 3pt; }
 .report table.plan-meta { width: 100%; border-collapse: collapse;
     table-layout: fixed; margin: 0; }
-.report table.plan-meta col.ref { width: 30%; }
-.report table.plan-meta col.issued { width: 22%; }
+.report table.plan-meta col.ref { width: 28%; }
 .report table.plan-meta col.pb,
 .report table.plan-meta col.cb,
-.report table.plan-meta col.ab { width: 16%; }
+.report table.plan-meta col.ab { width: 24%; }
 .report table.plan-meta td { border: 0; padding: 0 5pt 0 0; vertical-align: top; }
 .report .plan-meta .k { display: block; font-size: 5.5pt; letter-spacing: 0.3pt;
     text-transform: uppercase; color: #6d7a88; }
@@ -191,9 +192,8 @@ pub const REPORT_CSS: &str = r#"
     text-transform: uppercase; color: #6d7a88; }
 .report .metric-v { display: block; font-size: 10pt; font-weight: bold;
     line-height: 1.1; color: #0f1720; margin-top: 0.5pt; }
-.report .metric-line { display: flex; align-items: baseline; gap: 4pt; }
-.report .metric-line .metric-v { margin: 0; }
-.report .metric-line .metric-band { margin: 0; }
+.report .plan-work .metric-band { text-align: center; margin-top: 1pt; }
+.report .plan-work .metric-sub { text-align: center; }
 .report .metric-n { display: block; font-size: 5.5pt; color: #5d6b7a;
     margin-top: 1pt; line-height: 1.2; }
 .report .metric-head { display: flex; align-items: baseline; gap: 3pt;

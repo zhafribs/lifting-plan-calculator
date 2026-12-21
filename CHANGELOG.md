@@ -6,6 +6,23 @@
   github:zhafribs/lifting-plan-calculator` runs the app, and the package can be
   added to a NixOS or Home Manager configuration. The README explains it.
 
+### Changed
+
+- **The working range diagram's text has one size.** Every label on the
+  diagram — axis ticks, axis captions, envelope angles, dimension pills,
+  coordinates and the angle arc — is the same size as the axis ticks and
+  dimension pills. The printed diagram keeps that size when the report's
+  diagram scale changes.
+- **The plan head shows three figures.** Gross load at hook, chart capacity and
+  crane rating stay above the diagram. Required capacity and usage are worked
+  beside the diagram, with the capacity band under the usage working; the boom,
+  radius and angle are on the diagram itself.
+- **The sign-off lines move to the bottom of the plan.** Reference, Prepared
+  by, Checked by and Approved by print at the end of the report, and the Issued
+  date sits beside the crane name in the title. Unticking Plan details hides the
+  bottom block only; the issued date stays in the title. With the Plan details
+  heading gone, the numbered sections start at 1.
+
 ### Security
 
 - **The dependency audit is clean again.** `calamine` moves 0.38.0 → 0.39.0 for

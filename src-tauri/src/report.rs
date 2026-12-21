@@ -897,6 +897,20 @@ fn section_cards(parts: Vec<String>) -> Vec<String> {
     if !current.is_empty() {
         cards.push(current);
     }
+    // A nonuniform report has no Note card after Final Capacity; split the
+    // closing Setup SWL block into its own small card so the kept sign-off
+    // wrapper stays page-sized at every supported margin.
+    if let Some(last) = cards.last() {
+        if last.contains("Final Capacity") {
+            if let Some(at) = last.find("<h3>Configured Setup SWL:</h3>") {
+                let tail = last[at..].to_string();
+                let head = last[..at].to_string();
+                cards.pop();
+                cards.push(head);
+                cards.push(tail);
+            }
+        }
+    }
     cards
 }
 

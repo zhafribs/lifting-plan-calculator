@@ -46,13 +46,20 @@ export function createReportScreen(ctx) {
   const issuedFoot = el("span", { class: "faint", text: `Issued ${issuedAt} — kept with the plan.` });
   // Sign-off lines live here, not in the lift state: they are printed on the
   // plan and never reach the engine.
-  const signoff = { reference: "", prepared_by: "", checked_by: "", approved_by: "" };
+  const signoff = {
+    reference: "",
+    prepared_by: "",
+    operated_by: "",
+    checked_by: "",
+    approved_by: "",
+  };
   const signoffInputs = {};
   let footerInput = null;
 
   const planFields = [
     ["reference", "Plan reference"],
     ["prepared_by", "Prepared by"],
+    ["operated_by", "Operated by"],
     ["checked_by", "Checked by"],
     ["approved_by", "Approved by"],
   ];
@@ -65,7 +72,7 @@ export function createReportScreen(ctx) {
   const pageBreaks = new Set();
   const breakBoxes = {};
   const checkNodes = {
-    plan: ["Plan details", "The reference and sign-off lines"],
+    plan: ["Plan details", "The plan reference in the heading and the sign-off lines"],
     crane: ["Crane", "Capacity check against the load chart"],
     lines: ["Load Items and Lifting Tackle", "The lines that make up the lift"],
     outrigger: ["Outrigger Pad Size", "Bearing area from the BS 8004 ground table"],

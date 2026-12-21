@@ -19,11 +19,16 @@
   chart note. Required capacity and usage are worked beside the diagram, with
   the capacity band under the usage working; the boom, radius and angle are on
   the diagram itself.
-- **The sign-off lines move to the bottom of the plan.** Reference, Prepared
-  by, Checked by and Approved by print at the end of the report, and the Issued
-  date sits beside the crane name in the title. The Plan Details heading stays
-  above the three cards; unticking Plan details hides that heading and the
-  bottom block only, and the issued date stays in the title.
+- **The sign-off lines move to the bottom of the plan.** Prepared by, Operated
+  by, Checked by and Approved by print at the end of the report. The reference
+  moves into the Plan Details heading, so `Routine Lift` reads
+  `1. PLAN DETAILS (ROUTINE LIFT)`, and the Issued date sits beside the crane
+  name in the title. Unticking Plan details hides that heading and the bottom
+  block only; the issued date stays in the title. Saved plans keep the new
+  Operated by line; an older plan opens with it blank.
+- **The Lift Input Parameters sections are compact.** Labels and values share
+  one line in the three-column input grid with tighter padding, saving vertical
+  space on every sling arrangement.
 - **Pad thickness and ground share a balanced row.** The divider moves with the
   text so the longer side gets the wider column and both sides end at about the
   same height, instead of leaving empty space under the shorter block.

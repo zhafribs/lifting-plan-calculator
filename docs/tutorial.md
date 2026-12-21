@@ -273,9 +273,9 @@ Summary turns the inputs into a printable plan. Every figure is shown with the f
 
 Tick the sections you want:
 
-- **Plan details** — the reference and sign-off lines at the end of the plan.
-  Unticking it removes them; the figures, diagram and load lists stay, and the
-  reference still prints in the page footer.
+- **Plan details** — the plan reference in the heading and the sign-off lines
+  at the end of the plan. Unticking it removes them; the figures, diagram and
+  load lists stay, and the reference still prints in the page footer.
 - **Crane**
 - **Load Items and Lifting Tackle**
 - **Working range diagram**
@@ -288,7 +288,7 @@ The preview follows the other tabs live.
 
 ### Fill in the plan details
 
-Enter the **Plan reference**, **Prepared by**, **Checked by** and **Approved by**. These lines print at the bottom of the plan and are not used by the calculation engine. The **Issued** date is taken from the plan: a saved plan keeps the date it was saved with, and a new plan starts with today's date. It prints beside the crane name in the plan title.
+Enter the **Plan reference**, **Prepared by**, **Operated by**, **Checked by** and **Approved by**. The reference prints in the Plan Details heading, for example `1. PLAN DETAILS (ROUTINE LIFT)`. The sign-off lines print at the bottom of the plan and are not used by the calculation engine. The **Issued** date is taken from the plan: a saved plan keeps the date it was saved with, and a new plan starts with today's date. It prints beside the crane name in the plan title.
 
 You can also edit the **Footer** centre text. It is printed in the centre of every page.
 

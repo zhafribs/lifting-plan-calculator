@@ -89,10 +89,10 @@ pub const REPORT_CSS: &str = r#"
     border-top: 0.5pt solid #e4eaf1; padding-top: 3pt; }
 .report table.plan-meta { width: 100%; border-collapse: collapse;
     table-layout: fixed; margin: 0; }
-.report table.plan-meta col.ref { width: 28%; }
 .report table.plan-meta col.pb,
+.report table.plan-meta col.ob,
 .report table.plan-meta col.cb,
-.report table.plan-meta col.ab { width: 24%; }
+.report table.plan-meta col.ab { width: 25%; }
 .report table.plan-meta td { border: 0; padding: 0 5pt 0 0; vertical-align: top; }
 .report .plan-meta .k { display: block; font-size: 5.5pt; letter-spacing: 0.3pt;
     text-transform: uppercase; color: #6d7a88; }
@@ -107,16 +107,19 @@ pub const REPORT_CSS: &str = r#"
 .report table.metrics .metric-v { display: inline; font-size: 8.5pt;
     line-height: 1.05; margin: 0 0 0 4pt; }
 .report .input-card { border: 1px solid #d9e1e9; border-radius: 5pt;
-    background: #fbfcfe; padding: 5pt 9pt 6pt; margin: 0 0 6pt; }
-.report .input-card h2 { margin: 1pt 0 4pt; }
+    background: #fbfcfe; padding: 4pt 9pt 4pt; margin: 0 0 5pt; }
+.report .input-card h2 { margin: 0 0 2pt; }
 .report .section-card { border: 1px solid #d9e1e9; border-radius: 5pt;
     background: #fbfcfe; padding: 5pt 9pt 6pt; margin: 0 0 6pt; }
 .report .section-card h2 { margin: 1pt 0 4pt; }
 .report table.input-grid { width: 100%; border-collapse: separate;
-    border-spacing: 3pt 2pt; margin: 0 -3pt; table-layout: fixed; }
-.report table.input-grid td { border: 0; padding: 3.5pt 5pt; background: #f2f6fa;
+    border-spacing: 3pt 1pt; margin: 0 -3pt; table-layout: fixed; }
+.report table.input-grid td { border: 0; padding: 1.5pt 4pt; background: #f2f6fa;
     border-radius: 3pt; vertical-align: top; }
-.report table.input-grid .input-v { font-size: 8pt; }
+.report table.input-grid .metric-k { display: inline; font-size: 5pt;
+    letter-spacing: 0.2pt; }
+.report table.input-grid .input-v { display: inline; font-size: 7pt;
+    margin-left: 3pt; line-height: 1.15; }
 .report table.line-pairs { width: 100%; border-collapse: collapse;
     table-layout: fixed; margin: 4pt 0 2pt; }
 .report table.line-pairs > tbody > tr > td { width: 50%; vertical-align: top;

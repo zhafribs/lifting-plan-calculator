@@ -620,9 +620,10 @@ fn metrics_table(crane: &CraneResult, gross: f64) -> String {
 }
 
 /// The plan's head: title and model with the issued date beside them, then the
-/// plan details heading and the three figures and the diagram. The reference
-/// and sign-off lines print at the bottom of the report instead.
+/// plan details heading with its reference, the three figures and the diagram.
+/// The sign-off lines print at the bottom of the report instead.
 fn plan_head(
+    reference: &str,
     issued_at: Option<&str>,
     gross: f64,
     crane: Option<&CraneResult>,
@@ -654,7 +655,12 @@ fn plan_head(
 
     out.push_str("<section class=\"plan-head\">");
     if details {
-        out.push_str(&heading(1, "Plan Details"));
+        let title = if reference.trim().is_empty() {
+            "Plan Details".to_string()
+        } else {
+            format!("Plan Details ({})", reference.trim())
+        };
+        out.push_str(&heading(1, &title));
     }
     if let Some(result) = crane {
         out.push_str(&metrics_table(result, gross));
@@ -692,8 +698,8 @@ fn plan_head(
     out
 }
 
-/// The reference and sign-off lines at the bottom of the plan. A blank line is
-/// what gets a name written on it, so every field prints even when empty.
+/// The sign-off lines at the bottom of the plan. A blank line is what gets a
+/// name written on it, so every field prints even when empty.
 fn signoff_block(signoff: &PlanSignoff) -> String {
     let entry = |value: &str| {
         if value.trim().is_empty() {
@@ -703,11 +709,11 @@ fn signoff_block(signoff: &PlanSignoff) -> String {
         }
     };
     let mut out = String::from("<section class=\"plan-signoff\">");
-    out.push_str("<table class=\"plan-meta\"><colgroup><col class=\"ref\">\
-                  <col class=\"pb\"><col class=\"cb\"><col class=\"ab\"></colgroup><tr>");
+    out.push_str("<table class=\"plan-meta\"><colgroup><col class=\"pb\">\
+                  <col class=\"ob\"><col class=\"cb\"><col class=\"ab\"></colgroup><tr>");
     for (key, value) in [
-        ("Reference", entry(&signoff.reference)),
         ("Prepared by", entry(&signoff.prepared_by)),
+        ("Operated by", entry(&signoff.operated_by)),
         ("Checked by", entry(&signoff.checked_by)),
         ("Approved by", entry(&signoff.approved_by)),
     ] {
@@ -873,10 +879,11 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
     } else {
         None
     };
-    let reference = if inputs.signoff.reference.trim().is_empty() {
+    let plan_reference = inputs.signoff.reference.trim();
+    let reference = if plan_reference.is_empty() {
         "No reference".to_string()
     } else {
-        inputs.signoff.reference.trim().to_string()
+        plan_reference.to_string()
     };
     let working_diagram = inputs
         .working_diagram
@@ -919,6 +926,7 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
     };
     let lines_in_head = !breaks("lines");
     parts.push(plan_head(
+        plan_reference,
         inputs.issued_at.as_deref(),
         gross,
         crane_for_head,
@@ -1216,6 +1224,7 @@ mod tests {
             signoff: crate::dto::PlanSignoff {
                 reference: "LP-2026-014".to_string(),
                 prepared_by: "A. Riggs".to_string(),
+                operated_by: "O. Driver".to_string(),
                 checked_by: "S. Appointed".to_string(),
                 approved_by: String::new(),
             },
@@ -1226,12 +1235,14 @@ mod tests {
         assert!(html.contains(
             "<span class=\"plan-issued\">Issued 13-11-2026</span>"
         ));
+        assert!(html.contains("<h2>1. PLAN DETAILS (LP-2026-014)</h2>"));
         assert!(html.contains("<section class=\"plan-signoff\">"));
-        assert!(html.contains(
-            "<span class=\"k\">Reference</span><span class=\"v\">LP-2026-014</span>"
-        ));
+        assert!(!html.contains("<span class=\"k\">Reference</span>"));
         assert!(html.contains(
             "<span class=\"k\">Prepared by</span><span class=\"v\">A. Riggs</span>"
+        ));
+        assert!(html.contains(
+            "<span class=\"k\">Operated by</span><span class=\"v\">O. Driver</span>"
         ));
         assert!(html.contains(
             "<span class=\"k\">Checked by</span><span class=\"v\">S. Appointed</span>"
@@ -1243,7 +1254,7 @@ mod tests {
         let head = html.find("<section class=\"plan-head\">").unwrap();
         let signoff = html.find("<section class=\"plan-signoff\">").unwrap();
         assert!(issued < head, "issued date sits beside the title");
-        assert!(head < signoff, "reference and sign-off sit at the bottom");
+        assert!(head < signoff, "sign-off sits at the bottom");
     }
 
     #[test]
@@ -1253,7 +1264,8 @@ mod tests {
         assert!(html.contains("<h2>1. PLAN DETAILS</h2>"));
         assert!(html.contains("<span class=\"plan-issued\">Issued \u{2014}</span>"));
         assert!(html.contains("<section class=\"plan-signoff\">"));
-        for label in ["Reference", "Prepared by", "Checked by", "Approved by"] {
+        assert!(!html.contains("<span class=\"k\">Reference</span>"));
+        for label in ["Prepared by", "Operated by", "Checked by", "Approved by"] {
             assert!(
                 html.contains(&format!(
                     "<span class=\"k\">{label}</span><span class=\"v\">\u{2014}</span>"
@@ -1529,7 +1541,7 @@ mod tests {
         assert!(html.contains("<span class=\"plan-issued\">Issued \u{2014}</span>"));
         assert!(!html.contains("PLAN DETAILS"));
         assert!(!html.contains("<section class=\"plan-signoff\">"));
-        for gone in ["Reference", "Prepared by", "Checked by", "Approved by"] {
+        for gone in ["Reference", "Prepared by", "Operated by", "Checked by", "Approved by"] {
             assert!(!html.contains(gone), "plan details still prints {gone}");
         }
         // The figures are the plan, not the sign-off block.

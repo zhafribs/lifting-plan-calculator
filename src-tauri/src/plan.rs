@@ -726,6 +726,7 @@ mod tests {
                 diagram_state: DiagramState::default(),
                 signoff: PlanSignoff {
                     reference: "LP-2026-001".to_string(),
+                    operated_by: "O. Driver".to_string(),
                     ..PlanSignoff::default()
                 },
                 footer_text: "Prepared with Lifting Plan Calculator".to_string(),
@@ -746,8 +747,20 @@ mod tests {
         let again = parsed(&plan);
         assert!(!again.report.diagram);
         assert_eq!(again.report.signoff.reference, "LP-2026-001");
+        assert_eq!(again.report.signoff.operated_by, "O. Driver");
         assert_eq!(again.report.issued_at, "28-11-2026");
         assert_eq!(again.state.load_items.len(), 1);
+    }
+
+    #[test]
+    fn an_old_plan_without_operated_by_opens_with_a_blank_line() {
+        let mut value = serde_json::to_value(sample()).unwrap();
+        value["report"]["signoff"]
+            .as_object_mut()
+            .unwrap()
+            .remove("operated_by");
+        let plan = PlanFile::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
+        assert_eq!(plan.report.signoff.operated_by, "");
     }
 
     #[test]

@@ -418,6 +418,41 @@ pub fn working_pair(left: &str, right: &str) -> String {
     )
 }
 
+/// Two prose blocks side by side, with the divider placed so the longer text
+/// gets the wider column and both sides read at about the same height.
+pub fn balanced_pair(left: &str, right: &str) -> String {
+    let share = balanced_share(left, right);
+    format!(
+        "<div class=\"working-wrap\"><table class=\"working balanced\"><tbody>\
+         <tr><td style=\"width: {share}%\">{left}</td><td>{right}</td></tr></tbody></table></div>"
+    )
+}
+
+/// A rough width share for two blocks: visible characters plus one line's
+/// worth per paragraph, clamped so neither side collapses.
+fn balanced_share(left: &str, right: &str) -> usize {
+    let weight = |html: &str| {
+        let mut chars = 0usize;
+        let mut in_tag = false;
+        for ch in html.chars() {
+            match ch {
+                '<' => in_tag = true,
+                '>' => in_tag = false,
+                _ if !in_tag => chars += 1,
+                _ => {}
+            }
+        }
+        chars + html.matches("<p").count() * 35
+    };
+    let left_weight = weight(left);
+    let right_weight = weight(right);
+    let total = left_weight + right_weight;
+    if total == 0 {
+        return 50;
+    }
+    ((100.0 * left_weight as f64 / total as f64).round() as usize).clamp(35, 65)
+}
+
 /// A working block: a label and the formula under it.
 pub fn work_block(label: &str, formula: &str) -> String {
     format!("<div class=\"work-label\">{}</div>{formula}", escape(label))
@@ -602,14 +637,15 @@ fn metrics_table(crane: &CraneResult, gross: f64) -> String {
 }
 
 /// The plan's head: title and model with the issued date beside them, then the
-/// three figures and the diagram. The reference and sign-off lines print at the
-/// bottom of the report instead.
+/// plan details heading and the three figures and the diagram. The reference
+/// and sign-off lines print at the bottom of the report instead.
 fn plan_head(
     issued_at: Option<&str>,
     gross: f64,
     crane: Option<&CraneResult>,
     diagram: Option<(&str, f64)>,
     lines: Option<String>,
+    details: bool,
 ) -> String {
     let entry = |value: &str| {
         if value.trim().is_empty() {
@@ -634,6 +670,9 @@ fn plan_head(
     ));
 
     out.push_str("<section class=\"plan-head\">");
+    if details {
+        out.push_str(&heading(1, "Plan Details"));
+    }
     if let Some(result) = crane {
         out.push_str(&metrics_table(result, gross));
     }
@@ -902,6 +941,7 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
         crane_for_head,
         diagram,
         lines.as_ref().filter(|_| lines_in_head).cloned(),
+        details_on,
     ));
     if let Some(lines) = &lines {
         // Inside the plan box unless a page break needs the lists to start
@@ -1227,7 +1267,7 @@ mod tests {
     fn a_plan_with_no_details_still_prints_the_blank_lines() {
         let inputs = ReportInputs::default();
         let html = build_report_html(&inputs, &["crane".to_string()]);
-        assert!(!html.contains("PLAN DETAILS"));
+        assert!(html.contains("<h2>1. PLAN DETAILS</h2>"));
         assert!(html.contains("<span class=\"plan-issued\">Issued \u{2014}</span>"));
         assert!(html.contains("<section class=\"plan-signoff\">"));
         for label in ["Reference", "Prepared by", "Checked by", "Approved by"] {
@@ -1310,6 +1350,23 @@ mod tests {
         let nested = report_for("two_leg_nested_3leg");
         assert!(nested.contains("<div class=\"work-label\">Base Reeve Factor (RF)</div>"));
         assert!(nested.contains("Longitudinal Sling Angle Factor (AF Long)"));
+    }
+
+    #[test]
+    fn the_balanced_pair_moves_the_divider_for_the_longer_text() {
+        assert_eq!(
+            balanced_share("<p>same text</p>", "<p>same text</p>"),
+            50
+        );
+        let share = balanced_share(
+            "<p>short</p>",
+            "<p>a much longer paragraph with many more words to wrap over more lines</p>",
+        );
+        assert!(share < 50, "the longer right side needs more room, got {share}");
+        assert!(balanced_share("", "") == 50);
+        let html = balanced_pair("<p>short</p>", "<p>longer text here</p>");
+        assert!(html.contains("class=\"working balanced\""));
+        assert!(html.contains("style=\"width:"));
     }
 
     #[test]
@@ -1476,6 +1533,7 @@ mod tests {
         let nothing = report(example_crane(), &[]);
         assert!(nothing.contains("<h1>Lifting Plan"));
         // The plan's own details are always printed; the solved sections are not.
+        assert!(nothing.contains("<h2>1. PLAN DETAILS</h2>"));
         assert!(nothing.contains("<section class=\"plan-signoff\">"));
         assert!(!nothing.contains("Crane rating"));
         assert!(!nothing.contains("Kobelco CKE90G-2"));
@@ -1487,6 +1545,7 @@ mod tests {
         let html = report(example_crane(), &["crane", "no-plan"]);
         assert!(html.contains("<h1>Lifting Plan"));
         assert!(html.contains("<span class=\"plan-issued\">Issued \u{2014}</span>"));
+        assert!(!html.contains("PLAN DETAILS"));
         assert!(!html.contains("<section class=\"plan-signoff\">"));
         for gone in ["Reference", "Prepared by", "Checked by", "Approved by"] {
             assert!(!html.contains(gone), "plan details still prints {gone}");

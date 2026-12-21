@@ -5,7 +5,7 @@
 
 export const DIAGRAM_SCALE_DEFAULT = 50;
 export const SCREEN_LABEL_SCALE = 1.15;
-export const PRINT_LABEL_SCALE = 1.8;
+export const PRINT_LABEL_SCALE = 3.0;
 
 export function clampDiagramScale(value) {
   const parsed = Number(value);

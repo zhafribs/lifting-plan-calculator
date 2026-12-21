@@ -8,20 +8,23 @@
 
 ### Changed
 
-- **The working range diagram's text has one size.** Every label on the
+- **The working range diagram's text has one larger size.** Every label on the
   diagram — axis ticks, axis captions, envelope angles, dimension pills,
-  coordinates and the angle arc — is the same size as the axis ticks and
-  dimension pills. The printed diagram keeps that size when the report's
+  coordinates and the angle arc — is the same size, larger than before so it
+  reads at page size. The printed diagram keeps that size when the report's
   diagram scale changes.
-- **The plan head shows three figures.** Gross load at hook, chart capacity and
-  crane rating stay above the diagram. Required capacity and usage are worked
-  beside the diagram, with the capacity band under the usage working; the boom,
-  radius and angle are on the diagram itself.
+- **The plan head shows three compact figures.** Gross load at hook, chart
+  capacity and crane rating stay above the diagram in a shorter row. Required
+  capacity and usage are worked beside the diagram, with the capacity band under
+  the usage working; the boom, radius and angle are on the diagram itself.
 - **The sign-off lines move to the bottom of the plan.** Reference, Prepared
   by, Checked by and Approved by print at the end of the report, and the Issued
-  date sits beside the crane name in the title. Unticking Plan details hides the
-  bottom block only; the issued date stays in the title. With the Plan details
-  heading gone, the numbered sections start at 1.
+  date sits beside the crane name in the title. The Plan Details heading stays
+  above the three cards; unticking Plan details hides that heading and the
+  bottom block only, and the issued date stays in the title.
+- **Pad thickness and ground share a balanced row.** The divider moves with the
+  text so the longer side gets the wider column and both sides end at about the
+  same height, instead of leaving empty space under the shorter block.
 
 ### Security
 

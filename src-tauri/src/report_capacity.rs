@@ -976,12 +976,12 @@ mod tests {
     #[test]
     fn the_whole_sling_block_numbers_its_sections_in_order() {
         let html = report_with(&two_leg_direct());
-        for number in 1..=5 {
+        for number in 1..=6 {
             assert!(html.contains(&format!("<h2>{number}. ")), "missing section {number}");
         }
-        assert_eq!(count_h2(&html), 5);
-        assert!(html.contains("<h2>2. GEOMETRIC &amp; HEADROOM CALCULATIONS</h2>"));
-        assert!(html.contains("<h2>5. NOTE</h2>"));
+        assert_eq!(count_h2(&html), 6);
+        assert!(html.contains("<h2>3. GEOMETRIC &amp; HEADROOM CALCULATIONS</h2>"));
+        assert!(html.contains("<h2>6. NOTE</h2>"));
     }
 
     #[test]

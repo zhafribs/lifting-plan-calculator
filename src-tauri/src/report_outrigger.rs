@@ -5,7 +5,7 @@
 //! pad and the thickness guidance, not a pass/fail check of one already chosen.
 
 use crate::outrigger::OutriggerResult;
-use crate::report::{equation, escape, fmt, heading, p, subheading, tex_num, working_pair};
+use crate::report::{balanced_pair, equation, escape, fmt, heading, p, subheading, tex_num, working_pair};
 
 /// Build the outrigger section for the report.
 pub fn outrigger_section(result: &OutriggerResult) -> String {
@@ -118,7 +118,7 @@ pub fn outrigger_section(result: &OutriggerResult) -> String {
         escape(&table_value),
         escape(&result.ground_notes)
     );
-    out.push(working_pair(&thickness_cell, &ground_cell));
+    out.push(balanced_pair(&thickness_cell, &ground_cell));
 
     out.join("")
 }
@@ -149,6 +149,7 @@ mod tests {
         let pad = html.find("Minimum square pad").unwrap();
         let ground = html.find("<b>Ground:</b>").unwrap();
         assert!(pad < ground);
+        assert!(html.contains("class=\"working balanced\""));
     }
 
     #[test]

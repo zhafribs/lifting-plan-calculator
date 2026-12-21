@@ -67,6 +67,7 @@ pub const REPORT_CSS: &str = r#"
     margin-left: 8pt; }
 .report .plan-signoff { margin-top: 10pt; padding-top: 4pt;
     border-top: 1px solid #d9e1e9; break-inside: avoid; page-break-inside: avoid; }
+.report .plan-head h2 { margin: 3pt 0 2pt; }
 /* The diagram and the line lists share a row while they fit; the lists wrap
    under the diagram when the page or the chosen scale leaves no room. */
 .report .plan-figure { display: flex; flex-wrap: wrap; align-items: flex-start;
@@ -98,9 +99,11 @@ pub const REPORT_CSS: &str = r#"
 .report .plan-meta .v { display: block; font-size: 7.5pt; color: #1b2733;
     border-bottom: 0.5pt solid #ccd6e0; padding: 1pt 0 1.5pt; min-height: 8pt; }
 .report table.metrics { width: 100%; border-collapse: separate;
-    border-spacing: 3pt 2pt; margin: 2pt -3pt 0; table-layout: fixed; }
-.report table.metrics td { border: 0; padding: 3pt 5pt; background: #f2f6fa;
+    border-spacing: 3pt 1pt; margin: 1pt -3pt 0; table-layout: fixed; }
+.report table.metrics td { border: 0; padding: 2pt 4pt; background: #f2f6fa;
     border-radius: 3pt; vertical-align: top; }
+.report table.metrics .metric-v { font-size: 8.5pt; line-height: 1.05;
+    margin-top: 0; }
 .report .input-card { border: 1px solid #d9e1e9; border-radius: 5pt;
     background: #fbfcfe; padding: 5pt 9pt 6pt; margin: 0 0 6pt; }
 .report .input-card h2 { margin: 1pt 0 4pt; }
@@ -138,6 +141,7 @@ pub const REPORT_CSS: &str = r#"
     /* Auto, not fixed: the divider sits at the true centre when both sides fit,
        and moves to fit whichever side needs more room when they do not. */
     table-layout: auto; }
+.report table.working.balanced { table-layout: fixed; }
 .report table.working td { border: 0; padding: 0; vertical-align: top;
     break-inside: avoid; page-break-inside: avoid; }
 /* A factor's label and formula are one row; never print them on two pages. */

@@ -883,6 +883,23 @@ fn section_card(body: &str, new_page: bool) -> String {
     format!("<section class=\"section-card{extra}\">{body}</section>")
 }
 
+/// Group a section builder's parts into one chunk per numbered heading, so
+/// nonuniform and tandem sections become separate cards like the uniform ones.
+fn section_cards(parts: Vec<String>) -> Vec<String> {
+    let mut cards: Vec<String> = Vec::new();
+    let mut current = String::new();
+    for part in parts {
+        if part.starts_with("<h2>") && !current.is_empty() {
+            cards.push(std::mem::take(&mut current));
+        }
+        current.push_str(&part);
+    }
+    if !current.is_empty() {
+        cards.push(current);
+    }
+    cards
+}
+
 /// Start a section on a fresh page, at the operator's request.
 fn with_break(html: String, new_page: bool) -> String {
     if new_page {
@@ -1013,29 +1030,39 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
 
     if selected("nonuniform") {
         let first = next_section_number(&parts);
-        let section = nonuniform_sections(
+        let sections = nonuniform_sections(
             inputs.nonuniform.as_ref(),
             first,
             "Nonuniform Load",
             inputs.nonuniform_error.as_deref(),
-        )
-        .join("");
-        let section = split_long_equations(&section);
-        parts.push(with_break(section_card(&section, false), breaks("nonuniform")));
+        );
+        for (index, section) in section_cards(sections).into_iter().enumerate() {
+            let card = section_card(&split_long_equations(&section), false);
+            parts.push(if index == 0 {
+                with_break(card, breaks("nonuniform"))
+            } else {
+                card
+            });
+        }
     }
     if selected("tandem") {
         let first = next_section_number(&parts);
-        let section = nonuniform_sections(
+        let sections = nonuniform_sections(
             inputs.tandem.as_ref().map(|tandem| {
                 NonuniformResult::Tandem(tandem.clone())
             }).as_ref(),
             first,
             "Tandem",
             inputs.tandem_error.as_deref(),
-        )
-        .join("");
-        let section = split_long_equations(&section);
-        parts.push(with_break(section_card(&section, false), breaks("tandem")));
+        );
+        for (index, section) in section_cards(sections).into_iter().enumerate() {
+            let card = section_card(&split_long_equations(&section), false);
+            parts.push(if index == 0 {
+                with_break(card, breaks("tandem"))
+            } else {
+                card
+            });
+        }
     }
 
     if gross <= 0.0 {

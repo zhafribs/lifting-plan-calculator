@@ -101,9 +101,11 @@ pub const REPORT_CSS: &str = r#"
 .report table.metrics { width: 100%; border-collapse: separate;
     border-spacing: 3pt 1pt; margin: 1pt -3pt 0; table-layout: fixed; }
 .report table.metrics td { border: 0; padding: 2pt 4pt; background: #f2f6fa;
-    border-radius: 3pt; vertical-align: top; }
-.report table.metrics .metric-v { font-size: 8.5pt; line-height: 1.05;
-    margin-top: 0; }
+    border-radius: 3pt; vertical-align: baseline; }
+.report table.metrics .metric-k { display: inline; font-size: 5pt;
+    letter-spacing: 0.2pt; }
+.report table.metrics .metric-v { display: inline; font-size: 8.5pt;
+    line-height: 1.05; margin: 0 0 0 4pt; }
 .report .input-card { border: 1px solid #d9e1e9; border-radius: 5pt;
     background: #fbfcfe; padding: 5pt 9pt 6pt; margin: 0 0 6pt; }
 .report .input-card h2 { margin: 1pt 0 4pt; }
@@ -200,10 +202,6 @@ pub const REPORT_CSS: &str = r#"
 .report .plan-work .metric-sub { text-align: center; }
 .report .metric-n { display: block; font-size: 5.5pt; color: #5d6b7a;
     margin-top: 1pt; line-height: 1.2; }
-.report .metric-head { display: flex; align-items: baseline; gap: 3pt;
-    flex-wrap: wrap; }
-.report .metric-aside { font-size: 5.5pt; letter-spacing: 0;
-    text-transform: none; color: #6d7a88; font-weight: normal; }
 .report .metric-band { display: block; font-size: 8pt; font-weight: bold;
     letter-spacing: 0.3pt; line-height: 1.1; margin-top: 1pt; }
 .report .metric-sub { display: block; font-size: 6pt; color: #5d6b7a;

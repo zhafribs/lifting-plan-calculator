@@ -12,11 +12,13 @@
   diagram — axis ticks, axis captions, envelope angles, dimension pills,
   coordinates and the angle arc — is the same size, larger than before so it
   reads at page size. The printed diagram keeps that size when the report's
-  diagram scale changes.
+  diagram scale changes. The x-axis ticks clear the ground hatch, and the radius
+  pill sits clear of the boom angle label.
 - **The plan head shows three compact figures.** Gross load at hook, chart
-  capacity and crane rating stay above the diagram in a shorter row. Required
-  capacity and usage are worked beside the diagram, with the capacity band under
-  the usage working; the boom, radius and angle are on the diagram itself.
+  capacity and crane rating sit on one line above the diagram, without the
+  chart note. Required capacity and usage are worked beside the diagram, with
+  the capacity band under the usage working; the boom, radius and angle are on
+  the diagram itself.
 - **The sign-off lines move to the bottom of the plan.** Reference, Prepared
   by, Checked by and Approved by print at the end of the report, and the Issued
   date sits beside the crane name in the title. The Plan Details heading stays

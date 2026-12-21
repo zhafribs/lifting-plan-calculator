@@ -393,19 +393,6 @@ fn metric_cell_html(key: &str, value: &str, note_html: &str) -> String {
     out
 }
 
-/// A metric whose note sits beside the label, wrapping under it only when the
-/// cell cannot hold both.
-fn metric_cell_aside(key: &str, value: &str, note: &str) -> String {
-    format!(
-        "<td><span class=\"metric-head\"><span class=\"metric-k\">{}</span>\
-         <span class=\"metric-aside\">{}</span></span>\
-         <span class=\"metric-v\">{}</span></td>",
-        escape(key),
-        escape(note),
-        escape(value)
-    )
-}
-
 /// Two workings side by side: a label and its formula in each cell.
 ///
 /// The report's one two-column row, so a pair of formulas that are read
@@ -627,11 +614,7 @@ fn metrics_table(crane: &CraneResult, gross: f64) -> String {
     format!(
         "<table class=\"metrics\"><tr>{}{}{}</tr></table>",
         metric_cell("Gross load at hook", &fmt(Some(gross), 2, "kg"), ""),
-        metric_cell_aside(
-            "Chart capacity",
-            &chart_value,
-            "at this radius / boom angle",
-        ),
+        metric_cell("Chart capacity", &chart_value, ""),
         metric_cell("Crane rating", &booked_value, ""),
     )
 }
@@ -1387,7 +1370,6 @@ mod tests {
             "<span class=\"plan-crane\"> - Kobelco CKE90G-2</span>",
             "<span class=\"plan-issued\">Issued \u{2014}</span>",
             "<span class=\"metric-k\">Chart capacity</span>\
-             <span class=\"metric-aside\">at this radius / boom angle</span></span>\
              <span class=\"metric-v\">16,000.00 kg</span>",
             "<span class=\"metric-k\">Gross load at hook</span>\
              <span class=\"metric-v\">2,000.00 kg</span>",
@@ -1396,6 +1378,7 @@ mod tests {
         ] {
             assert!(html.contains(expected), "missing {expected}");
         }
+        assert!(!html.contains("at this radius / boom angle"));
         for removed in [
             "<span class=\"metric-k\">Required capacity</span>",
             "<span class=\"metric-k\">Usage at working radius</span>",
@@ -1507,7 +1490,6 @@ mod tests {
         ));
         assert!(html.contains(
             "<span class=\"metric-k\">Chart capacity</span>\
-             <span class=\"metric-aside\">at this radius / boom angle</span></span>\
              <span class=\"metric-v\">Not evaluated</span>"
         ));
         assert!(!html.contains("Boom / radius / angle"));
@@ -1974,12 +1956,10 @@ mod tests {
     }
 
     #[test]
-    fn the_chart_capacity_note_sits_beside_the_label() {
+    fn the_chart_capacity_note_is_gone() {
         let html = report(example_crane(), &["crane"]);
-        assert!(html.contains(
-            "<span class=\"metric-head\"><span class=\"metric-k\">Chart capacity</span>"
-        ));
-        assert!(html.contains("metric-aside"));
+        assert!(!html.contains("at this radius / boom angle"));
+        assert!(!html.contains("metric-aside"));
     }
 
     #[test]

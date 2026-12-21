@@ -227,9 +227,11 @@ export function createGraphScreen(ctx) {
       g.fillStyle = P.axisText;
       g.textAlign = "left";
       g.textBaseline = "alphabetic";
+      // Clear the ground hatch below the axis, whatever the label scale is.
+      const tickOffset = 8 + LABEL_SIZE * labelScale + 6;
       for (let xs = Math.floor(x0 / step) * step; xs <= x1; xs += step) {
         const [sx] = w2s(xs, 0);
-        if (sx >= 14 && sx <= box.w - 14) g.fillText(fmtTick(xs), sx + 3, gy + 20);
+        if (sx >= 14 && sx <= box.w - 14) g.fillText(fmtTick(xs), sx + 3, gy + tickOffset);
       }
     }
 
@@ -358,7 +360,17 @@ export function createGraphScreen(ctx) {
     g.lineTo(zx, py + 5);
     g.stroke();
     const radius = geo.workingRadius(tip);
-    pill(g, (zx + tx) / 2.0, py - 12, `R = ${radius.toFixed(2)} m`, P.boom, LABEL_SIZE);
+    // Sit the radius pill above the line and toward the tip, clear of the boom
+    // angle label near the pivot.
+    const pillLift = LABEL_SIZE * labelScale + 8;
+    pill(
+      g,
+      zx + (tx - zx) * 0.65,
+      py - (pillLift / 2 + 4),
+      `R = ${radius.toFixed(2)} m`,
+      P.boom,
+      LABEL_SIZE,
+    );
 
     // tip height: dashed line from ground up to the tip
     if (gy >= -50 && gy <= box.h + 50) {

@@ -32,6 +32,10 @@
 - **The Lift Input Parameters sections are compact.** Labels and values share
   one line in the three-column input grid with tighter padding, saving vertical
   space on every sling arrangement.
+- **Nonuniform and tandem sections print as separate cards.** Each numbered
+  section gets its own card like the uniform report, and the nonuniform closing
+  Setup SWL block is its own card so the sign-off stays with content at larger
+  margins.
 - **The uniform rigging section shows only the rigging factors.** The
   "Tension in Each Effective Leg" working is removed at the owner's request
   because it duplicated or conflicted with the Minimum WLL; the applied tension
@@ -49,6 +53,9 @@
   1.0.154 → 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650, and the
   yanked `pin-project-lite` moves to 0.2.19. No application code changed; the
   chart reader's figures and the tests over the example workbooks are the same.
+- **The yanked serde entries are replaced.** `serde`, `serde_core` and
+  `serde_derive` move from 1.0.229 to 1.0.230 so `cargo audit --deny warnings`
+  stays green. No application code changed.
 
 ## [2.19.2] - 2026-11-30
 

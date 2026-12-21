@@ -40,7 +40,10 @@ removal of the duplicate uniform tension working.
   ticks clear the ground hatch, and the radius pill moves clear of the boom
   angle label.
 - **Input sections.** Labels and values share one line in the three-column Lift
-  Input Parameters grid with tighter padding.
+  Input Parameters grid with tighter padding. Nonuniform and tandem sections
+  print as separate cards like the uniform sections, with the nonuniform
+  closing Setup SWL block as its own card so the kept sign-off wrapper stays
+  page-sized.
 - **Outrigger pad and ground.** The two text columns share a balanced row: the
   divider moves with the content so both sides end at about the same height.
 - **Rigging Factors.** The uniform section prints the factors only; the

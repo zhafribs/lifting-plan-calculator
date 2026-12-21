@@ -78,6 +78,7 @@ Frontend modules that work without a webview:
 node --test ui/js/pdf-math.test.mjs ui/js/jib.test.mjs \
   ui/js/graph/print-palette.test.mjs ui/js/graph/diagram-palette.test.mjs \
   ui/js/graph/diagram-font.test.mjs ui/js/live-announcer.test.mjs \
+  ui/js/graph/diagram-scale.test.mjs \
   ui/js/async.test.mjs ui/js/theme.test.mjs ui/js/windows-theme.test.mjs \
   ui/js/graph/capture-cache.test.mjs ui/js/graph/snapshot.test.mjs \
   ui/js/graph/svg-surface.test.mjs ui/js/report-build.test.mjs \

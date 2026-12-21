@@ -71,6 +71,7 @@ jobs:
             ui/js/graph/svg-surface.js ui/js/graph/svg-surface.test.mjs \
             ui/js/graph/diagram-palette.js ui/js/graph/diagram-palette.test.mjs \
             ui/js/graph/diagram-font.js ui/js/graph/diagram-font.test.mjs \
+            ui/js/graph/diagram-scale.js ui/js/graph/diagram-scale.test.mjs \
             ui/js/live-announcer.js ui/js/live-announcer.test.mjs \
             ui/js/async.js ui/js/async.test.mjs \
             ui/js/report-build.js ui/js/report-build.test.mjs \
@@ -89,7 +90,8 @@ jobs:
             "$work/print-palette.test.mjs" "$work/theme.test.mjs" \
             "$work/capture-cache.test.mjs" "$work/snapshot.test.mjs" \
             "$work/svg-surface.test.mjs" "$work/diagram-palette.test.mjs" \
-            "$work/diagram-font.test.mjs" "$work/live-announcer.test.mjs" \
+            "$work/diagram-font.test.mjs" "$work/diagram-scale.test.mjs" \
+            "$work/live-announcer.test.mjs" \
             "$work/async.test.mjs" "$work/report-build.test.mjs" \
             "$work/screen-registry.test.mjs" "$work/js/windows-theme.test.mjs"
 

@@ -12,7 +12,7 @@ import { createPdfViewer } from "../pdf-viewer.js";
 import { pageFirstBox } from "../pdf-math.js";
 import { withTimeout } from "../async.js";
 import { buildReportKey, createSingleFlight, ensureQuality } from "../report-build.js";
-import { DIAGRAM_SCALE_DEFAULT } from "../graph/diagram-scale.js";
+import { DIAGRAM_SCALE_DEFAULT, clampDiagramScale } from "../graph/diagram-scale.js";
 
 export function createReportScreen(ctx) {
   const { store, catalog, toast } = ctx;
@@ -126,7 +126,7 @@ export function createReportScreen(ctx) {
     onInput: (value) => {
       const parsed = Number(value);
       if (Number.isFinite(parsed) && parsed > 0) {
-        diagramScale = Math.min(100, Math.max(25, parsed));
+        diagramScale = clampDiagramScale(parsed);
         schedulePreview(0);
         schedulePdf(0);
       }
@@ -138,9 +138,7 @@ export function createReportScreen(ctx) {
   // value the report actually used.
   diagramScaleInput.addEventListener("blur", () => {
     const parsed = Number(diagramScaleInput.value);
-    const next = Number.isFinite(parsed)
-      ? Math.min(100, Math.max(25, parsed))
-      : DIAGRAM_SCALE_DEFAULT;
+    const next = clampDiagramScale(parsed);
     diagramScaleInput.value = String(next);
     diagramScale = next;
     schedulePreview(0);
@@ -622,7 +620,7 @@ export function createReportScreen(ctx) {
     }
 
     if (Number.isFinite(report.diagram_scale)) {
-      diagramScale = Math.min(100, Math.max(25, report.diagram_scale));
+      diagramScale = clampDiagramScale(report.diagram_scale);
       diagramScaleInput.value = String(diagramScale);
     }
     diagramInput.checked = report.diagram !== false;

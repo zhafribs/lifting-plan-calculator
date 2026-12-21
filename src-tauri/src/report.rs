@@ -597,9 +597,35 @@ pub fn working_grid(blocks: &[String]) -> String {
     out
 }
 
+/// `48.00°` rather than `48.00 °` in the head's prose.
+fn degrees(angle: f64) -> String {
+    fmt(Some(angle), 2, "\u{00b0}").replace(" \u{00b0}", "\u{00b0}")
+}
+
+/// The crane setup the check was made at, printed beside the workings so the
+/// plan keeps it even when the diagram is unticked.
+fn crane_setup(crane: &CraneResult) -> String {
+    let boom = crane
+        .boom_m
+        .filter(|value| *value != 0.0)
+        .map(|boom| fmt(Some(boom), 2, "m"))
+        .unwrap_or_else(|| "\u{2014}".to_string());
+    let radius = if crane.radius_m != 0.0 {
+        fmt(Some(crane.radius_m), 2, "m")
+    } else {
+        "\u{2014}".to_string()
+    };
+    let angle = crane
+        .boom_angle_deg
+        .filter(|value| *value != 0.0)
+        .map(degrees)
+        .unwrap_or_else(|| "\u{2014}".to_string());
+    format!("{boom} / {radius} / {angle}")
+}
+
 /// The three figures that stay in the plan head: the lift, the chart and the
-/// machine. Required capacity and usage are worked beside the diagram, and the
-/// boom, radius and angle are on the diagram itself.
+/// machine. Required capacity and usage are worked beside the diagram; the
+/// boom, radius and angle print as a setup line in the workings.
 fn metrics_table(crane: &CraneResult, gross: f64) -> String {
     let chart_value = crane
         .chart_capacity_kg
@@ -912,7 +938,7 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
     // the reference and sign-off block at the bottom, so the diagram prints
     // either way.
     let diagram = working_diagram.map(|source| {
-        let scale = inputs.diagram_scale.unwrap_or(100.0).clamp(25.0, 100.0);
+        let scale = inputs.diagram_scale.unwrap_or(100.0).clamp(50.0, 100.0);
         (source, scale)
     });
     // The line lists belong under the plan details too. A requested page break
@@ -1084,6 +1110,11 @@ fn usage_band(crane: &CraneResult) -> (String, String) {
 /// The crane, its boom and the capacity check against the load chart.
 fn crane_workings(crane: &CraneResult, gross: f64) -> String {
     let chart_capacity = crane.chart_capacity_kg;
+    let setup = format!(
+        "<div class=\"plan-setup\"><span class=\"k\">Boom / radius / angle</span>\
+         <span class=\"v\">{}</span></div>",
+        escape(&crane_setup(crane))
+    );
 
     // The figures are printed in the plan head; what remains here is the working
     // that produced them. Required capacity comes first, then usage - the order
@@ -1142,7 +1173,7 @@ fn crane_workings(crane: &CraneResult, gross: f64) -> String {
              <div class=\"work-empty\">Not evaluated</div>{band}{sub}</div>"
         ),
     };
-    format!("{required}{used}")
+    format!("{setup}{required}{used}")
 }
 
 #[cfg(test)]
@@ -1387,6 +1418,8 @@ mod tests {
              <span class=\"metric-v\">2,000.00 kg</span>",
             "<span class=\"metric-k\">Crane rating</span>\
              <span class=\"metric-v\">90,000.00 kg</span>",
+            "<div class=\"plan-setup\"><span class=\"k\">Boom / radius / angle</span>\
+             <span class=\"v\">40.00 m / 8.00 m / 48.00\u{00b0}</span></div>",
         ] {
             assert!(html.contains(expected), "missing {expected}");
         }
@@ -1504,7 +1537,10 @@ mod tests {
             "<span class=\"metric-k\">Chart capacity</span>\
              <span class=\"metric-v\">Not evaluated</span>"
         ));
-        assert!(!html.contains("Boom / radius / angle"));
+        assert!(html.contains(
+            "<div class=\"plan-setup\"><span class=\"k\">Boom / radius / angle</span>\
+             <span class=\"v\">\u{2014} / \u{2014} / \u{2014}</span></div>"
+        ));
         assert_eq!(blank.capacity_status, "Enter the load chart to check capacity.");
         assert!(html.contains(
             "<span class=\"metric-band neutral\">NOT EVALUATED</span>"
@@ -1965,6 +2001,13 @@ mod tests {
         let end = head + html[head..].find("</section>").unwrap();
         let diagram = html.find("class=\"working-diagram\"").unwrap();
         assert!(diagram > head && diagram < end);
+
+        let small = ReportInputs {
+            working_diagram: Some("data:image/png;base64,AAAA".to_string()),
+            diagram_scale: Some(25.0),
+            ..ReportInputs::default()
+        };
+        assert!(build_report_html(&small, &[]).contains("style=\"width: 50%;\""));
     }
 
     #[test]

@@ -5,7 +5,9 @@
 //! pad and the thickness guidance, not a pass/fail check of one already chosen.
 
 use crate::outrigger::OutriggerResult;
-use crate::report::{balanced_pair, equation, escape, fmt, heading, p, subheading, tex_num, working_pair};
+use crate::report::{
+    balanced_pair, equation, escape, fmt, heading, p, subheading, tex_num, working_pair,
+};
 
 /// Build the outrigger section for the report.
 pub fn outrigger_section(result: &OutriggerResult) -> String {

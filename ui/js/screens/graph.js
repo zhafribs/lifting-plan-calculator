@@ -229,9 +229,16 @@ export function createGraphScreen(ctx) {
       g.textBaseline = "alphabetic";
       // Clear the ground hatch below the axis, whatever the label scale is.
       const tickOffset = 8 + LABEL_SIZE * labelScale + 6;
+      const tickY = Math.min(gy + tickOffset, box.h - 4);
+      let lastRight = -Infinity;
       for (let xs = Math.floor(x0 / step) * step; xs <= x1; xs += step) {
         const [sx] = w2s(xs, 0);
-        if (sx >= 14 && sx <= box.w - 14) g.fillText(fmtTick(xs), sx + 3, gy + tickOffset);
+        if (sx < 14 || sx > box.w - 14) continue;
+        const label = fmtTick(xs);
+        const width = g.measureText(label).width;
+        if (sx + 3 < lastRight + 4) continue;
+        g.fillText(label, sx + 3, tickY);
+        lastRight = sx + 3 + width;
       }
     }
 
@@ -248,16 +255,25 @@ export function createGraphScreen(ctx) {
     g.fillStyle = P.axisText;
     g.textAlign = "right";
     g.textBaseline = "middle";
+    const yMargin = (LABEL_SIZE * labelScale) / 2 + 2;
+    let lastSy = -Infinity;
     for (let ys = Math.floor(y0 / step) * step; ys <= y1; ys += step) {
       const [, sy] = w2s(0, ys);
-      if (sy >= 10 && sy <= box.h - 10) g.fillText(fmtTick(ys), labelX, sy);
+      if (sy < yMargin || sy > box.h - yMargin) continue;
+      if (Math.abs(sy - lastSy) < LABEL_SIZE * labelScale + 2) continue;
+      g.fillText(fmtTick(ys), labelX, sy);
+      lastSy = sy;
     }
 
     // axis captions
     g.textAlign = "right";
     g.fillText("X / radius (m)", box.w - 8, box.h - 15);
     g.textAlign = "left";
-    g.fillText("Y / height (m)", 8, 15);
+    g.fillText(
+      "Y / height (m)",
+      8,
+      Math.max(15, (LABEL_SIZE * labelScale * 0.8) + 4),
+    );
   }
 
   function drawEnvelope(g) {
@@ -362,15 +378,44 @@ export function createGraphScreen(ctx) {
     const radius = geo.workingRadius(tip);
     // Sit the radius pill above the line and toward the tip, clear of the boom
     // angle label near the pivot.
+    const radiusText = `R = ${radius.toFixed(2)} m`;
     const pillLift = LABEL_SIZE * labelScale + 8;
-    pill(
-      g,
-      zx + (tx - zx) * 0.65,
-      py - (pillLift / 2 + 4),
-      `R = ${radius.toFixed(2)} m`,
-      P.boom,
-      LABEL_SIZE,
-    );
+    setFont(g, 700, LABEL_SIZE);
+    const pillW = g.measureText(radiusText).width + 12;
+    const angleText = `${fmtG(state.angle)}${DEG}`;
+    const angleW = g.measureText(angleText).width;
+    const mid = (state.angle / 2.0) * (Math.PI / 180);
+    const angleBox = {
+      x: w2s(state.crane_x, state.crane_y)[0] + 44 * Math.cos(mid) - 12,
+      y: w2s(state.crane_x, state.crane_y)[1] - 44 * Math.sin(mid) + 4 - LABEL_SIZE * labelScale * 0.8,
+      w: angleW,
+      h: LABEL_SIZE * labelScale,
+    };
+    const place = (cx, cy) => {
+      const x = geo.clamp(cx - pillW / 2, 2, Math.max(2, box.w - pillW - 2));
+      const y = geo.clamp(cy - pillLift / 2, 2, Math.max(2, box.h - pillLift - 2));
+      return { x, y, w: pillW, h: pillLift };
+    };
+    const hits = (a, b) =>
+      a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    const lift = pillLift / 2 + 4;
+    const candidates = [
+      [zx + (tx - zx) * 0.65, py - lift],
+      [zx + (tx - zx) * 0.8, py - lift],
+      [tx + pillW / 2 + 8, py - lift],
+      [zx + (tx - zx) * 0.65, py + lift],
+      [tx + pillW / 2 + 8, py + lift],
+      [zx + (tx - zx) * 0.65, py - lift],
+    ];
+    let chosen = candidates[0];
+    for (const [cx, cy] of candidates) {
+      const rect = place(cx, cy);
+      if (!hits(rect, angleBox)) {
+        chosen = [cx, cy];
+        break;
+      }
+    }
+    pill(g, chosen[0], chosen[1], radiusText, P.boom, LABEL_SIZE);
 
     // tip height: dashed line from ground up to the tip
     if (gy >= -50 && gy <= box.h + 50) {

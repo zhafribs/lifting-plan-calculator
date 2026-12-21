@@ -10,7 +10,7 @@ export const PRINT_LABEL_SCALE = 3.0;
 export function clampDiagramScale(value) {
   const parsed = Number(value);
   return Number.isFinite(parsed)
-    ? Math.min(100, Math.max(25, parsed))
+    ? Math.min(100, Math.max(50, parsed))
     : DIAGRAM_SCALE_DEFAULT;
 }
 

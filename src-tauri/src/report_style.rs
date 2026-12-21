@@ -63,10 +63,17 @@ pub const REPORT_CSS: &str = r#"
 .report .plan-title-block h1 { font-size: 16pt; line-height: 1; margin: 0;
     text-align: left; letter-spacing: -0.3pt; color: #101820; }
 .report .plan-crane { font-size: 10pt; font-weight: bold; color: #1b2733; }
-.report .plan-issued { font-size: 8pt; font-weight: normal; color: #6d7a88;
+.report .plan-issued { font-size: 8pt; font-weight: normal; color: #5d6b7a;
     margin-left: 8pt; }
-.report .plan-signoff { margin-top: 10pt; padding-top: 4pt;
-    border-top: 1px solid #d9e1e9; break-inside: avoid; page-break-inside: avoid; }
+.report .plan-signoff { margin-top: 6pt; padding-top: 4pt;
+    border-top: 1px solid #d9e1e9; break-inside: avoid; page-break-inside: avoid;
+    break-before: avoid; page-break-before: avoid; }
+.report .plan-setup { margin: 0 0 4pt; padding-bottom: 2pt;
+    border-bottom: 0.5pt solid #e4eaf1; font-size: 7pt; color: #1b2733; }
+.report .plan-setup .k { font-size: 5.5pt; letter-spacing: 0.3pt;
+    text-transform: uppercase; color: #5d6b7a; margin-right: 4pt; }
+.report .plan-setup .v { font-weight: bold; }
+.report .plan-aside .plan-setup { flex: 1 1 100%; }
 .report .plan-head h2 { margin: 3pt 0 2pt; }
 /* The diagram and the line lists share a row while they fit; the lists wrap
    under the diagram when the page or the chosen scale leaves no room. */
@@ -102,8 +109,8 @@ pub const REPORT_CSS: &str = r#"
     border-spacing: 3pt 1pt; margin: 1pt -3pt 0; table-layout: fixed; }
 .report table.metrics td { border: 0; padding: 2pt 4pt; background: #f2f6fa;
     border-radius: 3pt; vertical-align: baseline; }
-.report table.metrics .metric-k { display: inline; font-size: 5pt;
-    letter-spacing: 0.2pt; }
+.report table.metrics .metric-k { display: inline; font-size: 5.5pt;
+    letter-spacing: 0.2pt; color: #5d6b7a; }
 .report table.metrics .metric-v { display: inline; font-size: 8.5pt;
     line-height: 1.05; margin: 0 0 0 4pt; }
 .report .input-card { border: 1px solid #d9e1e9; border-radius: 5pt;
@@ -116,8 +123,8 @@ pub const REPORT_CSS: &str = r#"
     border-spacing: 3pt 1pt; margin: 0 -3pt; table-layout: fixed; }
 .report table.input-grid td { border: 0; padding: 1.5pt 4pt; background: #f2f6fa;
     border-radius: 3pt; vertical-align: top; }
-.report table.input-grid .metric-k { display: inline; font-size: 5pt;
-    letter-spacing: 0.2pt; }
+.report table.input-grid .metric-k { display: inline; font-size: 5.5pt;
+    letter-spacing: 0.2pt; color: #5d6b7a; }
 .report table.input-grid .input-v { display: inline; font-size: 7pt;
     margin-left: 3pt; line-height: 1.15; }
 .report table.line-pairs { width: 100%; border-collapse: collapse;

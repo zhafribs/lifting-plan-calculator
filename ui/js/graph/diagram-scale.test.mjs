@@ -11,7 +11,7 @@ import {
 test("the printed label keeps its physical size across diagram scales", () => {
   const base = printLabelScale(DIAGRAM_SCALE_DEFAULT);
   assert.equal(base, PRINT_LABEL_SCALE);
-  for (const scale of [25, 50, 75, 100]) {
+  for (const scale of [50, 75, 100]) {
     // The SVG font size times the image's width share is the printed size.
     assert.ok(
       Math.abs(printLabelScale(scale) * scale - base * DIAGRAM_SCALE_DEFAULT) < 1e-9,
@@ -22,7 +22,7 @@ test("the printed label keeps its physical size across diagram scales", () => {
 
 test("a missing or wild diagram scale falls back to the default range", () => {
   assert.equal(clampDiagramScale(undefined), DIAGRAM_SCALE_DEFAULT);
-  assert.equal(clampDiagramScale(10), 25);
+  assert.equal(clampDiagramScale(25), 50);
   assert.equal(clampDiagramScale(250), 100);
   assert.equal(printLabelScale(undefined), PRINT_LABEL_SCALE);
 });

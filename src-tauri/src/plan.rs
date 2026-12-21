@@ -15,12 +15,14 @@ use crate::sling::HITCH_SPECS;
 pub const FORMAT: &str = "lifting-plan-calculator/plan";
 /// The current file format.
 ///
-/// 2 adds `safety` (the crane capacity rule) to the state. A 2.19.0 plan read
-/// by an older build would otherwise be checked under the default 1.25 while
-/// saying nothing about it, so the version is raised and the old build refuses
-/// it by name; a version-1 plan still opens here and is written as version 2.
-pub const VERSION: u32 = 2;
-/// The oldest format this build reads: version 1 carried no `safety`.
+/// 2 adds `safety` (the crane capacity rule) to the state. 3 adds `operated_by`
+/// to the sign-off. An older build would otherwise silently drop a field it
+/// does not know, so the version is raised and the old build refuses it by
+/// name; a version-1 or version-2 plan still opens here and is written as
+/// version 3.
+pub const VERSION: u32 = 3;
+/// The oldest format this build reads: version 1 carried no `safety` and no
+/// `operated_by`.
 const OLDEST_VERSION: u32 = 1;
 pub const MAX_BYTES: u64 = 4 * 1024 * 1024;
 
@@ -151,10 +153,10 @@ impl PlanFile {
                 return Err(format!("The plan file is missing '{key}'."));
             }
         }
-        // `safety` arrived with format 2: every file this build writes carries
-        // it, so its absence there is damage, not an older plan. A version-1
-        // file legitimately has no rule and takes the default.
-        if version == VERSION as u64 && !state.contains_key("safety") {
+        // `safety` arrived with format 2: every file from version 2 onward
+        // carries it, so its absence there is damage, not an older plan. A
+        // version-1 file legitimately has no rule and takes the default.
+        if version >= 2 && !state.contains_key("safety") {
             return Err("The plan file is missing 'safety'.".to_string());
         }
         let report = value
@@ -165,6 +167,16 @@ impl PlanFile {
             if !report.contains_key(key) {
                 return Err(format!("The plan file is missing 'report.{key}'."));
             }
+        }
+        // `operated_by` arrived with format 3; a current-version plan without
+        // it is damaged rather than an older file.
+        if version == VERSION as u64
+            && !report
+                .get("signoff")
+                .and_then(Value::as_object)
+                .is_some_and(|signoff| signoff.contains_key("operated_by"))
+        {
+            return Err("The plan file is missing 'report.signoff.operated_by'.".to_string());
         }
         let mut plan: Self = serde_json::from_value(value)
             .map_err(|error| format!("The plan file is damaged: {error}"))?;
@@ -580,6 +592,8 @@ fn validate_report(report: &PlanReport) -> Result<(), String> {
     {
         return Err("The plan's margins leave less than 60 mm of text area.".to_string());
     }
+    // Older plans may carry 25–49%; the UI and report clamp those to 50%,
+    // because the larger fixed label size needs the room.
     number(
         report.diagram_scale,
         25.0,
@@ -755,12 +769,25 @@ mod tests {
     #[test]
     fn an_old_plan_without_operated_by_opens_with_a_blank_line() {
         let mut value = serde_json::to_value(sample()).unwrap();
+        value["version"] = Value::from(2);
         value["report"]["signoff"]
             .as_object_mut()
             .unwrap()
             .remove("operated_by");
         let plan = PlanFile::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
+        assert_eq!(plan.version, VERSION);
         assert_eq!(plan.report.signoff.operated_by, "");
+    }
+
+    #[test]
+    fn a_current_version_plan_without_operated_by_is_refused() {
+        let mut value = serde_json::to_value(sample()).unwrap();
+        value["report"]["signoff"]
+            .as_object_mut()
+            .unwrap()
+            .remove("operated_by");
+        let error = PlanFile::parse(&serde_json::to_vec(&value).unwrap()).unwrap_err();
+        assert!(error.contains("missing 'report.signoff.operated_by'"), "{error}");
     }
 
     #[test]
@@ -811,6 +838,12 @@ mod tests {
     #[test]
     fn a_current_version_plan_without_its_rule_is_refused() {
         let mut value = serde_json::to_value(sample()).unwrap();
+        value["state"].as_object_mut().unwrap().remove("safety");
+        let error = PlanFile::parse(&serde_json::to_vec(&value).unwrap()).unwrap_err();
+        assert!(error.contains("missing 'safety'"), "{error}");
+
+        let mut value = serde_json::to_value(sample()).unwrap();
+        value["version"] = Value::from(2);
         value["state"].as_object_mut().unwrap().remove("safety");
         let error = PlanFile::parse(&serde_json::to_vec(&value).unwrap()).unwrap_err();
         assert!(error.contains("missing 'safety'"), "{error}");
@@ -901,6 +934,10 @@ mod tests {
         let mut plan = sample();
         plan.report.diagram_scale = 10.0;
         assert!(plan.validate().unwrap_err().contains("diagram_scale"));
+        // Older plans may carry 25–49%; the UI and report clamp them to 50.
+        let mut plan = sample();
+        plan.report.diagram_scale = 25.0;
+        assert!(plan.validate().is_ok());
     }
 
     #[test]

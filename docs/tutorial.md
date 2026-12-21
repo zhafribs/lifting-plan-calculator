@@ -212,7 +212,7 @@ The Graph tab draws the working range to scale. It is a visual check on the cran
 
 When a new-format workbook is loaded in Crane, the diagram follows the crane position, boom length and working radius from that tab. If you edit the diagram by hand, a **Reset to Crane Tab** button appears so you can return to the workbook position.
 
-To put the diagram in the report, tick **Working range diagram** in the Summary tab. Changing the diagram's scale there changes its width on the plan; its labels keep the same printed size.
+To put the diagram in the report, tick **Working range diagram** in the Summary tab. Changing the diagram's scale there (50% to 100%) changes its width on the plan; its labels keep the same printed size.
 
 ---
 
@@ -275,7 +275,8 @@ Tick the sections you want:
 
 - **Plan details** — the plan reference in the heading and the sign-off lines
   at the end of the plan. Unticking it removes them; the figures, diagram and
-  load lists stay, and the reference still prints in the page footer.
+  load lists stay, the Issued date stays in the title, and the reference still
+  prints in the page footer.
 - **Crane**
 - **Load Items and Lifting Tackle**
 - **Working range diagram**

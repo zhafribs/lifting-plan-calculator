@@ -8,31 +8,36 @@
 
 ### Changed
 
-- **The working range diagram's text has one larger size.** Every label on the
-  diagram — axis ticks, axis captions, envelope angles, dimension pills,
-  coordinates and the angle arc — is the same size, larger than before so it
-  reads at page size. The printed diagram keeps that size when the report's
-  diagram scale changes. The x-axis ticks clear the ground hatch, and the radius
-  pill sits clear of the boom angle label.
+- **The working range diagram's labels are larger and stay one size.** All
+  labels on the diagram use one size; printed labels are larger than before so
+  they read at page size, and they keep that size when the report's diagram
+  scale changes. The scale now runs 50–100% because the fixed-size labels need
+  the room; an older plan saved below 50% opens at 50%. The x-axis ticks clear
+  the ground hatch, and the radius pill avoids the boom angle label.
 - **The plan head shows three compact figures.** Gross load at hook, chart
   capacity and crane rating sit on one line above the diagram, without the
   chart note. Required capacity and usage are worked beside the diagram, with
-  the capacity band under the usage working; the boom, radius and angle are on
-  the diagram itself.
+  the capacity band under the usage working. The boom, radius and angle print as
+  a setup line in the workings so they stay on the plan even when the diagram is
+  unticked.
 - **The sign-off lines move to the bottom of the plan.** Prepared by, Operated
   by, Checked by and Approved by print at the end of the report. The reference
   moves into the Plan Details heading, so `Routine Lift` reads
   `1. PLAN DETAILS (ROUTINE LIFT)`, and the Issued date sits beside the crane
   name in the title. Unticking Plan details hides that heading and the bottom
-  block only; the issued date stays in the title. Saved plans keep the new
-  Operated by line; an older plan opens with it blank.
+  block only; the issued date stays in the title. Saved plans are format
+  version 3: older builds refuse a plan carrying Operated by instead of silently
+  dropping it, and version-1 or version-2 plans still open with that line
+  blank.
 - **The Lift Input Parameters sections are compact.** Labels and values share
   one line in the three-column input grid with tighter padding, saving vertical
   space on every sling arrangement.
 - **The uniform rigging section shows only the rigging factors.** The
-  "Tension in Each Effective Leg" working is gone: it repeated the Minimum WLL
-  and its formula was wrong. The section heading now reads "Rigging Factors" in
-  the uniform, nonuniform and tandem reports.
+  "Tension in Each Effective Leg" working is removed at the owner's request
+  because it duplicated or conflicted with the Minimum WLL; the applied tension
+  per leg is no longer printed in the uniform report, and Minimum WLL stays in
+  Final Capacity. The section heading now reads "Rigging Factors" in the
+  uniform, nonuniform and tandem reports.
 - **Pad thickness and ground share a balanced row.** The divider moves with the
   text so the longer side gets the wider column and both sides end at about the
   same height, instead of leaving empty space under the shorter block.

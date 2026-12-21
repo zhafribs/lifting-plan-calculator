@@ -313,10 +313,7 @@ pub fn asym_sections(
         ),
     ]));
 
-    out.push(heading(
-        first_number + 2,
-        "Rigging Factors & Tension Calculations",
-    ));
+    out.push(heading(first_number + 2, "Rigging Factors"));
     out.push(p(
         "The load share is a statics result rather than a leg count: each leg \
          carries the share set by the moment about the opposite pick point, so \
@@ -764,10 +761,7 @@ pub fn tandem_sections(
         tex_num(Some(result.height_difference), 3)
     )));
 
-    out.push(heading(
-        first_number + 2,
-        "Rigging Factors & Tension Calculations",
-    ));
+    out.push(heading(first_number + 2, "Rigging Factors"));
     out.push(p(
         "Each hook takes the share set by the moment about the other hook, so the \
          crane nearer the COG carries the larger share. The angle factor then \

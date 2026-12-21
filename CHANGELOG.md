@@ -29,6 +29,10 @@
 - **The Lift Input Parameters sections are compact.** Labels and values share
   one line in the three-column input grid with tighter padding, saving vertical
   space on every sling arrangement.
+- **The uniform rigging section shows only the rigging factors.** The
+  "Tension in Each Effective Leg" working is gone: it repeated the Minimum WLL
+  and its formula was wrong. The section heading now reads "Rigging Factors" in
+  the uniform, nonuniform and tandem reports.
 - **Pad thickness and ground share a balanced row.** The divider moves with the
   text so the longer side gets the wider column and both sides end at about the
   same height, instead of leaving empty space under the shorter block.

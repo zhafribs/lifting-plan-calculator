@@ -33,20 +33,17 @@ const RATING_LEG_NOTE: [&str; 3] = [
     "If 2-Leg Sling, use Sling Legs = 2",
 ];
 
-/// Section 3: the angle factor, the reeve factor and the leg tension.
+/// Section 3: the angle factor and the reeve factor.
 pub fn factors_section(result: &SlingResult, spec: &HitchSpec) -> String {
     let key = spec.key;
-    let weight = result.load_weight;
     let angle = result.angle;
     let af = result.angle_factor;
     let rf = result.base_reeve_factor;
     let reduction = result.choke_reduction_factor;
     let combined = result.combined_reeve_factor;
-    let eff = result.effective_legs;
-    let tension = result.tension_each;
-    let mut out = vec![heading(4, "Rigging Factors & Tension Calculations")];
-    // Every factor this arrangement uses, in the order the tension formula
-    // multiplies them; the grid lays them two to a row.
+    let mut out = vec![heading(4, "Rigging Factors")];
+    // Every factor this arrangement uses, in the order the required WLL
+    // formula multiplies them; the grid lays them two to a row.
     let mut factors: Vec<String> = Vec::new();
 
     if result.nested != 0 {
@@ -195,79 +192,12 @@ pub fn factors_section(result: &SlingResult, spec: &HitchSpec) -> String {
         ));
     }
 
-    // Split the paired factors for their half-column; the lone tension
-    // workings below keep one line because they have the full row.
+    // Split the paired factors for their half-column.
     let factors: Vec<String> = factors
         .iter()
         .map(|block| split_long_equations(block))
         .collect();
     out.push(working_grid(&factors));
-    if result.nested != 0 {
-        let secondary_tension = result.secondary_tension.unwrap_or(0.0);
-        let secondary_combined = result.secondary_combined_af.unwrap_or(1.0);
-        let nested_labels = crate::report_uniform::secondary_labels(result, result.nested);
-        let secondary_legs = result.secondary_legs.unwrap_or(1);
-        out.push(subheading("Tension in Each First Sling Leg (2 Master Legs Total):"));
-        out.push(equation(&format!(
-            "\\text{{Tension}}_1 = \\frac{{\\text{{Load Weight}}}}\
-             {{\\text{{Sling Legs}}_1 \\times \\text{{AF}}_{{Long}}}} = \
-             \\frac{{{}}}{{2 \\times {}}} = {}\\ \\text{{kg}}",
-            tex_num(Some(weight), 0),
-            tex_num(Some(af), 3),
-            tex_num(Some(tension), 1)
-        )));
-        if !nested_labels.is_empty() {
-            // The 3- and 4-leg nested documents state one tension per group.
-            for (group, label) in &nested_labels {
-                out.push(subheading(&format!("Tension in {}:", label.phrase)));
-                out.push(equation(&format!(
-                    "\\text{{Tension}}_{{\\text{{Secondary {}}}}} = \
-                     \\frac{{\\text{{Load Weight}}}}\
-                     {{\\text{{Sling Legs}}_1 \\times \\text{{Sling Legs}}_2 \\times \
-                     \\text{{AF}}_{{\\text{{Combined {}}}}}}} = \
-                     \\frac{{{}}}{{2 \\times {secondary_legs} \\times {}}} = \
-                     {}\\ \\text{{kg}}",
-                    label.token,
-                    label.token,
-                    tex_num(Some(weight), 0),
-                    tex_num(Some(group.combined_af), 3),
-                    tex_num(Some(group.tension), 1)
-                )));
-            }
-        } else {
-            out.push(subheading(&format!(
-                "Tension in Each Second Sling Leg ({eff} Secondary Legs Total):"
-            )));
-            out.push(equation(&format!(
-                "\\text{{Tension}}_2 = \\frac{{\\text{{Load Weight}}}}\
-                 {{\\text{{Sling Legs}}_1 \\times \\text{{Sling Legs}}_2 \\times \
-                 \\text{{AF}}_{{Combined}}}} = \
-                 \\frac{{{}}}{{2 \\times {secondary_legs} \\times {}}} = {}\\ \\text{{kg}}",
-                tex_num(Some(weight), 0),
-                tex_num(Some(secondary_combined), 3),
-                tex_num(Some(secondary_tension), 1)
-            )));
-        }
-    } else {
-        // The 4-leg reference document states the ideal-distribution
-        // assumption instead of counting the effective legs.
-        let tension_heading = if key == "four_leg_direct" {
-            format!("Tension in Each Sling Leg (Assuming ideal distribution across {eff} Legs):")
-        } else if spec.bridle {
-            format!("Tension in Each Sling Leg ({eff} Effective Legs Total):")
-        } else {
-            "Tension in Each Effective Legs:".to_string()
-        };
-        out.push(subheading(&tension_heading));
-        out.push(equation(&format!(
-            "\\text{{Tension}} = \\frac{{\\text{{Load Weight}}}}\
-             {{\\text{{Effective Legs}} \\times \\text{{AF}}}} = \
-             \\frac{{{}}}{{{eff} \\times {}}} = {}\\ \\text{{kg}}",
-            tex_num(Some(weight), 0),
-            tex_num(Some(af), 3),
-            tex_num(Some(tension), 1)
-        )));
-    }
     out.join("")
 }
 
@@ -839,14 +769,14 @@ mod tests {
     fn the_single_leg_factors_match_the_reference() {
         let factors = sections(&direct_hook()).0;
         for expected in [
-            "<h2>4. RIGGING FACTORS &amp; TENSION CALCULATIONS</h2>",
+            "<h2>4. RIGGING FACTORS</h2>",
             "\\[\\text{AF} = \\cos(0.00^\\circ) = 1.000\\]",
             "\\[\\text{RF}_{Base} = 1.00\\]",
-            "Tension in Each Effective Legs:",
-            "\\[\\text{Tension} = \\frac{\\text{Load Weight}}{\\text{Effective Legs} \\times \\text{AF}} = \\frac{2{,}000}{1 \\times 1.000} = 2{,}000.0\\ \\text{kg}\\]",
         ] {
             assert!(factors.contains(expected), "missing {expected}");
         }
+        assert!(!factors.contains("Tension in Each Effective"));
+        assert!(!factors.contains("RIGGING FACTORS &amp; TENSION"));
     }
 
     #[test]
@@ -889,11 +819,10 @@ mod tests {
             "\\[\\text{AF}_{\\text{Combined Outer}} = \\text{AF}_{Long} \\times \\text{AF}_{\\text{Trans Outer}} = 0.934 \\times 0.943 = 0.881\\]",
             "<div class=\"work-label\">Transverse Sling Angle Factor for Mid Legs (AF Trans Mid)</div>",
             "<div class=\"work-label\">Combined Sling Angle Factor (AF) for Middle Secondary Legs</div>",
-            "Tension in the Sloped Outer Secondary Legs:",
-            "\\[\\text{Tension}_{\\text{Secondary Outer}} = \\frac{\\text{Load Weight}}{\\text{Sling Legs}_1 \\times \\text{Sling Legs}_2 \\times \\text{AF}_{\\text{Combined Outer}}} = \\frac{2{,}000}{2 \\times 3 \\times 0.881} = 378.4\\ \\text{kg}\\]",
         ] {
             assert!(factors.contains(expected), "missing {expected}");
         }
+        assert!(!factors.contains("Tension"));
     }
 
     #[test]

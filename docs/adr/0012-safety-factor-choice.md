@@ -7,6 +7,11 @@
 - **Applies to:** `calc.rs`, `crane.rs`, `model.rs`, `excel.rs`, `dto.rs`,
   `report*.rs`, the Overall Weight, crane and tandem screens, the plan file
 
+> **Amended by ADR-0013 (2026-12-21):** the plan's metric cards are now Gross
+> load at hook, Chart capacity and Crane rating; the required capacity and its
+> factor stay in the working beside the diagram. The safety-factor rules
+> recorded here still apply.
+
 ## Context
 
 ADR-0011 fixed the crane rule at `gross × 1.25`. The field practice it recorded

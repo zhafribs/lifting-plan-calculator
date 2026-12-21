@@ -1047,7 +1047,16 @@ pub fn build_report_html(inputs: &ReportInputs, include: &[String]) -> String {
     }
 
     if details_on {
-        parts.push(signoff_block(&inputs.signoff));
+        // Keep the sign-off with the last printed block so WebKitGTK does not
+        // orphan it alone on a final page at large margins.
+        let signoff = signoff_block(&inputs.signoff);
+        if let Some(last) = parts.pop() {
+            parts.push(format!(
+                "<div class=\"keep-with-signoff\">{last}{signoff}</div>"
+            ));
+        } else {
+            parts.push(signoff);
+        }
     }
 
     parts.push("</div>".to_string());
@@ -1286,6 +1295,9 @@ mod tests {
         let signoff = html.find("<section class=\"plan-signoff\">").unwrap();
         assert!(issued < head, "issued date sits beside the title");
         assert!(head < signoff, "sign-off sits at the bottom");
+        let keep = html.find("<div class=\"keep-with-signoff\">").unwrap();
+        assert!(keep < signoff);
+        assert!(html[signoff..].contains("</section></div>"));
     }
 
     #[test]
@@ -1577,6 +1589,7 @@ mod tests {
         assert!(html.contains("<span class=\"plan-issued\">Issued \u{2014}</span>"));
         assert!(!html.contains("PLAN DETAILS"));
         assert!(!html.contains("<section class=\"plan-signoff\">"));
+        assert!(!html.contains("<div class=\"keep-with-signoff\">"));
         for gone in ["Reference", "Prepared by", "Operated by", "Checked by", "Approved by"] {
             assert!(!html.contains(gone), "plan details still prints {gone}");
         }

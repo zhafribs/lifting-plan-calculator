@@ -66,8 +66,8 @@ pub const REPORT_CSS: &str = r#"
 .report .plan-issued { font-size: 8pt; font-weight: normal; color: #5d6b7a;
     margin-left: 8pt; }
 .report .plan-signoff { margin-top: 6pt; padding-top: 4pt;
-    border-top: 1px solid #d9e1e9; break-inside: avoid; page-break-inside: avoid;
-    break-before: avoid; page-break-before: avoid; }
+    border-top: 1px solid #d9e1e9; break-inside: avoid; page-break-inside: avoid; }
+.report .keep-with-signoff { break-inside: avoid; page-break-inside: avoid; }
 .report .plan-setup { margin: 0 0 4pt; padding-bottom: 2pt;
     border-bottom: 0.5pt solid #e4eaf1; font-size: 7pt; color: #1b2733; }
 .report .plan-setup .k { font-size: 5.5pt; letter-spacing: 0.3pt;

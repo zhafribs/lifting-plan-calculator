@@ -901,14 +901,12 @@ fn section_cards(parts: Vec<String>) -> Vec<String> {
     // closing Setup SWL block into its own small card so the kept sign-off
     // wrapper stays page-sized at every supported margin.
     if let Some(last) = cards.last() {
-        if last.contains("Final Capacity") {
-            if let Some(at) = last.find("<h3>Configured Setup SWL:</h3>") {
-                let tail = last[at..].to_string();
-                let head = last[..at].to_string();
-                cards.pop();
-                cards.push(head);
-                cards.push(tail);
-            }
+        if let Some(at) = last.find("<h3>Configured Setup SWL:</h3>") {
+            let tail = last[at..].to_string();
+            let head = last[..at].to_string();
+            cards.pop();
+            cards.push(head);
+            cards.push(tail);
         }
     }
     cards
@@ -1429,6 +1427,30 @@ mod tests {
         let nested = report_for("two_leg_nested_3leg");
         assert!(nested.contains("<div class=\"work-label\">Base Reeve Factor (RF)</div>"));
         assert!(nested.contains("Longitudinal Sling Angle Factor (AF Long)"));
+    }
+
+    #[test]
+    fn the_nonuniform_setup_block_is_its_own_card() {
+        let input = crate::nonuniform::example_nonuniform_inputs("asym_2leg_shortening").unwrap();
+        let result = crate::nonuniform::solve_nonuniform(&input, 2000.0).unwrap();
+        let inputs = ReportInputs {
+            totals: LiftTotals::of(
+                &[LoadItem {
+                    weight_kg: 2000.0,
+                    ..LoadItem::default()
+                }],
+                &[] as &[TackleItem],
+            ),
+            nonuniform: Some(result),
+            ..ReportInputs::default()
+        };
+        let html = build_report_html(&inputs, &["nonuniform".to_string()]);
+        let setup = html
+            .find("<section class=\"section-card\"><h3>Configured Setup SWL:</h3>")
+            .expect("Setup SWL should be its own card");
+        let capacity = html.find("FINAL CAPACITY").unwrap();
+        assert!(capacity < setup);
+        assert!(html[capacity..setup].contains("</section>"));
     }
 
     #[test]
